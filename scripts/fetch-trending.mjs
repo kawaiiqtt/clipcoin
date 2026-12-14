@@ -69,7 +69,7 @@ const PERSONAL = ['grwm', 'getreadywithme', 'dayinmylife', 'day in my life', 'di
 const PER_TAG = Number(process.env.RESULTS_PER_HASHTAG || 15);       // Apify bills per result: hashtags x this
 const FEED_SIZE = Number(process.env.FEED_SIZE || 100);
 const MIN_PLAYS = Number(process.env.MIN_PLAYS || 20000);           // ignore clips nobody has watched yet
-const COMMENT_VIDEOS = Number(process.env.COMMENT_VIDEOS || 10);       // videos that get top comments
+const COMMENT_VIDEOS = Number(process.env.COMMENT_VIDEOS || 100);      // videos that get top comments (every clip in the feed)
 const COMMENTS_EACH = Number(process.env.COMMENTS_PER_VIDEO || 10);
 const MIN_MINUTES = Number(process.env.MIN_MINUTES_BETWEEN_FETCHES || 0); // skip runs that come too soon, to save credits
 const idOf = u => (String(u).match(/\/video\/(\d+)/) || [])[1];
@@ -170,15 +170,20 @@ async function fromApify() {
   const picked = curate(vids);
   vids.length = 0; vids.push(...picked);
   if (COMMENT_VIDEOS > 0) {
-    try {
-      const cs = await apify('clockworks~tiktok-comments-scraper', {
-        postURLs: vids.slice(0, COMMENT_VIDEOS).map(v => v.url), commentsPerPost: COMMENTS_EACH });
-      for (const c of cs) {
-        const v = vids.find(v => v.id === idOf(c.videoWebUrl || c.submittedVideoUrl || ''));
-        if (v) v.topComments.push({ u: c.uniqueId || c.user?.uniqueId || 'user', t: c.text || '', l: c.diggCount || 0 });
-      }
-      vids.forEach(v => v.topComments.sort((a, b) => b.l - a.l));
-    } catch (e) { console.warn("comments skipped:", e.message); }
+    // in batches, so each Apify run finishes inside its time limit
+    const want = vids.slice(0, COMMENT_VIDEOS);
+    for (let k = 0; k < want.length; k += 20) {
+      try {
+        const cs = await apify('clockworks~tiktok-comments-scraper', {
+          postURLs: want.slice(k, k + 20).map(v => v.url), commentsPerPost: COMMENTS_EACH });
+        for (const c of cs) {
+          const v = vids.find(v => v.id === idOf(c.videoWebUrl || c.submittedVideoUrl || ''));
+          if (v && c.text) v.topComments.push({ u: c.uniqueId || c.user?.uniqueId || 'user', t: c.text, l: c.diggCount || 0 });
+        }
+      } catch (e) { console.warn(`comments batch ${k / 20 + 1} skipped:`, e.message); }
+    }
+    vids.forEach(v => v.topComments.sort((a, b) => b.l - a.l));
+    console.log(`comments for ${vids.filter(v => v.topComments.length).length} of ${vids.length} clips`);
   }
   return vids;
 }

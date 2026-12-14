@@ -132,10 +132,11 @@ function renderFeed() {
     <div class="player" data-id="${esc(v.id)}">${v.cover ? `<img src="${esc(v.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<button class="shield" data-a="tap" aria-label="Play or pause"></button></div>
     <div class="meta">
       <div class="who"><b>@${esc(v.author || 'tiktok')}</b>${v.caption ? `<p>${esc(v.caption.slice(0, 160))}</p>` : ''}</div>
+      ${v.topComments?.[0] ? `<button class="peek" data-a="cm"><b>${esc(v.topComments[0].u)}</b> ${esc(v.topComments[0].t.slice(0, 120))}</button>` : ''}
       <div class="stats-row">
-        ${v.plays ? `<span>${num(v.plays)} views</span>` : ''}${v.likes ? `<span>${heart}${num(v.likes)}</span>` : ''}
-        <button data-a="cm">${bub}${v.comments ? num(v.comments) : 'Comments'}</button>
-        <button data-a="share">${shr}Share</button>
+        ${v.plays ? `<span class="views">${num(v.plays)} views</span>` : ''}${v.likes ? `<span>${heart}${num(v.likes)}</span>` : ''}
+        <button class="pill" data-a="cm">${bub}${v.comments ? num(v.comments) : 'Comments'}</button>
+        <button class="pill" data-a="share">${shr}Share</button>
         <button data-a="skip" title="Hide this clip if it won't play">Skip</button>
       </div>
     </div>
