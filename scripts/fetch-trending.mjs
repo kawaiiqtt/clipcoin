@@ -16,13 +16,11 @@ export const TOPICS = {
                      'ocean', 'world record', 'country', 'countries', 'universe', 'discovered', 'scientists', 'explained', 'why do', 'how does', 'largest', 'oldest'] },
   memes:   { label: 'Memes',       weight: 18, queries: ['meme compilation', 'brainrot memes', 'funny memes 2026'], tags: ['memes', 'meme', 'brainrot', 'memesdaily'],
              words: ['meme', 'brainrot', 'skibidi', 'sigma', 'rizz', 'aura', 'npc'] },
-  ai:      { label: 'AI',          weight: 16, queries: ['ai news', 'new ai tool', 'chatgpt update'], tags: ['ainews', 'artificialintelligence', 'chatgpt', 'aitools'],
-             words: [' ai ', '#ai', 'chatgpt', 'openai', 'claude', 'anthropic', 'gemini', 'artificial intelligence', 'llm', 'robot', 'agent'] },
   crypto:  { label: 'Crypto',      weight: 16, queries: ['crypto news today', 'bitcoin price', 'solana memecoin'], tags: ['crypto', 'bitcoin', 'memecoin', 'cryptonews', 'solana'],
              words: ['crypto', 'bitcoin', 'btc', 'solana', 'memecoin', 'ethereum', 'eth', 'web3', 'pump.fun', 'pumpfun', 'altcoin'] },
   funny:   { label: 'Funny',       weight: 6, queries: ['funny video', 'try not to laugh'],  tags: ['funny', 'comedy'],
              words: ['funny', 'comedy', 'lol', 'lmao', '😂', '🤣', 'prank', 'fail'] },
-  animals: { label: 'Animals',     weight: 6, queries: ['cute animals', 'funny cats and dogs'],  tags: ['cuteanimals', 'funnyanimals'],
+  animals: { label: 'Animals',     weight: 6, queries: ['cute puppy', 'funny cat', 'cute pets', 'dog being silly'],  tags: ['dogsoftiktok', 'catsoftiktok', 'cutepets', 'puppy'],
              words: ['cat', 'dog', 'puppy', 'kitten', 'animal', 'pet', 'capybara', 'hamster'] },
 };
 // Only English clips. TikTok's own language/region fields are used when the scraper returns them;
@@ -60,6 +58,16 @@ export function isEnglish(v) {
   const foreign = words.filter(w => FOREIGN.has(w)).length, english = words.filter(w => EN.has(w)).length;
   if (foreign >= 2 && foreign > english) return false;
   return true;
+}
+
+// No AI-made videos (generated clips, CGI). TikTok's AI label is used when the scraper returns it.
+const AI_MADE = /(#ai(gc|generated|art|video|videos|animal|animals|animation|film|movie|shorts|story|comedy)?\b|\bai[- ]?(generated|made|video|art|animation)\b|made with ai|generated (by|with)|\b(sora|veo ?\d?|kling|hailuo|midjourney|pika ?labs|runway ?ml|luma ?ai|minimax|seedance|higgsfield)\b|#cgi\b|#3d(animation|render)\b)/i;
+// AI 'animal olympics' compilations: animals doing sports, game shows and savannah 'comedy'
+const AI_ANIMAL = /(savannah ?(comedy|madness)|nature ?comedy|animal ?comedy|crazyanimals|kasongo|championship|olympic|gymnastic|trampoline|long jump|high jump|talent show|who wins|competition|challenge|tournament|race|marathon|boxing|wrestling|cooking show|game show)/i;
+export function isAIMade(v) {
+  if (v.aigc) return true;
+  const text = `${v.caption} ${(v.tags || []).map(t => '#' + t).join(' ')}`;
+  return AI_MADE.test(text) || (v.topic === 'animals' || /animal|savannah|lion|kangaroo|elephant|giraffe|hippo|gorilla/i.test(text)) && AI_ANIMAL.test(text);
 }
 
 // Personal-life content is left out of the feed.
@@ -119,7 +127,7 @@ export function isPersonal(v) {
 export function curate(vids) {
   const byTopic = {};
   for (const v of vids) {
-    if (isPersonal(v) || !isEnglish(v) || v.plays < MIN_PLAYS) continue;
+    if (isPersonal(v) || !isEnglish(v) || isAIMade(v) || v.plays < MIN_PLAYS) continue;
     const t = topicOf(v); if (!t || !fitsTopic(v, t)) continue;
     v.topic = t; (byTopic[t] ||= []).push(v);
   }
@@ -138,7 +146,7 @@ export function curate(vids) {
     const k = keys.filter(k => used[k] < picks[k].length).sort((a, b) => used[a] / picks[a].length - used[b] / picks[b].length)[0];
     if (!k) break; out.push(picks[k][used[k]++]);
   }
-  out.forEach(v => { delete v.tags; delete v.searchTag; delete v.searchQuery; delete v.lang; delete v.region; });
+  out.forEach(v => { delete v.tags; delete v.searchTag; delete v.searchQuery; delete v.lang; delete v.region; delete v.aigc; });
   return out;
 }
 
@@ -165,6 +173,7 @@ async function fromApify() {
     created: v.createTimeISO || null, tags: (v.hashtags || []).map(h => (h.name || h).toString().toLowerCase()),
     searchTag: (v.searchHashtag?.name || (v.searchQuery ? '' : v.input) || '').toString().replace('#', '').toLowerCase(),
     searchQuery: v.searchQuery ? String(v.searchQuery).toLowerCase() : '',
+    aigc: !!(v.isAigc || v.isAIGC || v.aigcLabelType || v.AIGCDescription || v.aigcDescription),
     lang: v.textLanguage || '', region: v.locationCreated || v.authorMeta?.region || '', topComments: [] }))
     .filter(v => v.id && !seen.has(v.id) && seen.add(v.id));
   const picked = curate(vids);
