@@ -1,6 +1,6 @@
 name: Refresh trending videos
 on:
-  schedule: [{ cron: '*/30 * * * *' }]
+  schedule: [{ cron: '*/5 * * * *' }]   # checks every 5 min; MIN_MINUTES_BETWEEN_FETCHES decides how often it actually scrapes
   workflow_dispatch:
     inputs:
       force: { description: 'Fetch now even if the last fetch was recent', type: boolean, default: true }

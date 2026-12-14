@@ -38,19 +38,40 @@ function toast(msg, link) {
 }
 
 /* ---------- data ---------- */
-// A fresh order on every visit: a weighted shuffle, so hotter clips still tend to come first
-// but no two visitors (or reloads) see the same feed. The list arrives ranked, best first.
+// A fresh, fully random order on every load (Fisher-Yates), so no two visits start the same.
 function shuffle(list) {
-  const n = list.length;
-  return list.map((v, i) => [v, Math.random() ** (1 / (1 + 2 * (n - i) / n))]).sort((a, b) => b[1] - a[1]).map(([v]) => v);
+  const a = list.slice(), r = new Uint32Array(1);
+  for (let i = a.length - 1; i > 0; i--) { crypto.getRandomValues(r); const j = r[0] % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+let trendingStamp = '';
+async function fetchTrending() {
+  // the time query skips GitHub's 10-minute cache, so a new list shows up as soon as it's published
+  const d = await (await fetch(`data/trending.json?t=${Date.now()}`, { cache: 'no-store' })).json();
+  if (d.updated) $('upd').textContent = 'updated ' + new Date(d.updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return d;
 }
 async function loadTrending() {
+  try { const d = await fetchTrending(); trendingStamp = d.updated || ''; return shuffle(d.videos || []); } catch { return []; }
+}
+// Every 3 minutes: if a newer list is out, add its new clips (shuffled) below what's on screen, without moving the viewer.
+async function refreshTrending() {
   try {
-    const r = await fetch('data/trending.json', { cache: 'no-store' });
-    const d = await r.json();
-    if (d.updated) $('upd').textContent = 'updated ' + new Date(d.updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    return shuffle(d.videos || []);
-  } catch { return []; }
+    const d = await fetchTrending();
+    if (!d.updated || d.updated === trendingStamp) return;
+    trendingStamp = d.updated;
+    const have = new Map(videos.map(v => [v.id, v]));
+    for (const n of d.videos || []) { const o = have.get(n.id); if (o) Object.assign(o, { plays: n.plays, likes: n.likes, comments: n.comments, shares: n.shares, topComments: n.topComments?.length ? n.topComments : o.topComments }); }
+    const fresh = shuffle((d.videos || []).filter(n => !have.has(n.id)));
+    if (!fresh.length) return;
+    const feed = $('feed');
+    for (const v of fresh) {
+      videos.push(v); const i = videos.length - 1;
+      if ((topic === 'all' || v.topic === topic) && !unavailable.has(v.id) && !feed.querySelector('.empty')) { feed.insertAdjacentHTML('beforeend', clipHTML(v, i)); paintTok(i); }
+    }
+    observe();
+    toast(`${fresh.length} new clip${fresh.length > 1 ? 's' : ''} added to your feed`);
+  } catch {}
 }
 
 function metadataPda(mint) {
@@ -120,15 +141,8 @@ function renderTopics() {
   $('topics').innerHTML = TOPICS.filter(([k]) => k === 'all' || have.has(k))
     .map(([k, l]) => `<button data-t="${k}" class="${k === topic ? 'on' : ''}" aria-pressed="${k === topic}">${l}</button>`).join('');
 }
-function renderFeed() {
-  const feed = $('feed');
-  renderTopics();
-  const shown = videos.map((v, i) => [v, i]).filter(([v]) => (topic === 'all' || v.topic === topic) && (!unavailable.has(v.id) || pools.has(v.id)));
-  if (!shown.length) {
-    feed.innerHTML = `<section class="empty"><h2>No clips yet</h2><p>The trending list fills in automatically every 30 minutes once the refresh job has a data source. You can launch any TikTok right now: paste its link with <b>Add clip</b> above.</p></section>`;
-    return;
-  }
-  feed.innerHTML = shown.map(([v, i]) => `<article class="clip" data-i="${i}">
+function clipHTML(v, i) {
+  return `<article class="clip" data-i="${i}">
     <div class="player" data-id="${esc(v.id)}">${v.cover ? `<img src="${esc(v.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<button class="shield" data-a="tap" aria-label="Play or pause"></button></div>
     <div class="meta">
       <div class="who"><b>@${esc(v.author || 'tiktok')}</b>${v.caption ? `<p>${esc(v.caption.slice(0, 160))}</p>` : ''}</div>
@@ -141,7 +155,17 @@ function renderFeed() {
       </div>
     </div>
     <div class="tok"><div class="t"></div><button class="cta" data-a="trade"></button></div>
-  </article>`).join('');
+  </article>`;
+}
+function renderFeed() {
+  const feed = $('feed');
+  renderTopics();
+  const shown = videos.map((v, i) => [v, i]).filter(([v]) => (topic === 'all' || v.topic === topic) && (!unavailable.has(v.id) || pools.has(v.id)));
+  if (!shown.length) {
+    feed.innerHTML = `<section class="empty"><h2>No clips yet</h2><p>The trending list fills in automatically once the refresh job has a data source. You can launch any TikTok right now: paste its link with <b>Add clip</b> above.</p></section>`;
+    return;
+  }
+  feed.innerHTML = shown.map(([v, i]) => clipHTML(v, i)).join('');
   shown.forEach(([, i]) => paintTok(i));
   feed.scrollTop = 0;
   observe();
@@ -231,6 +255,8 @@ addEventListener('message', e => {
   if (!frame) return;
   if (d.type === 'onPlayerReady') { playerTalks = true; readyFrames.add(frame); if (frame === active) startPlayback(frame); }
   if (d.type === 'onStateChange' && d.value === 1 || d.type === 'onCurrentTime') playingFrames.add(frame);
+  // paused for any reason: cover TikTok's 'watch more on TikTok' screen with our own paused look
+  if (d.type === 'onStateChange' && (d.value === 1 || d.value === 2)) frame.closest('.player')?.classList.toggle('paused', d.value === 2);
   if (d.type === 'onError' || d.type === 'onPlayerError') onPlayerError(frame, d);
   if (d.type === 'onMute' && frame === active && d.value === false && !soundOn) { soundOn = true; paintSound(); } // viewer unmuted inside the player
 });
@@ -587,4 +613,5 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
   }
   provider()?.connect?.({ onlyIfTrusted: true }).then(r => { wallet = provider(); walletPk = new PublicKey((r?.publicKey || wallet.publicKey).toString()); refreshWallet(); }).catch(() => {});
   setInterval(async () => { try { await loadAll(); videos.forEach((_, i) => paintTok(i)); } catch {} }, 20000);
+  setInterval(refreshTrending, 3 * 60 * 1000);
 })();
