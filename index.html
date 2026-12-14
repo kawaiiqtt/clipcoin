@@ -87,7 +87,7 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
 .cm b{font-size:13px;color:var(--dim);display:block}.cm small,.muted{color:var(--dim);font-size:13px}
 #toast{position:absolute;top:112px;left:12px;right:12px;margin:auto;width:fit-content;max-width:calc(100% - 24px);background:#fff;color:#000;padding:10px 16px;border-radius:14px;font-weight:600;font-size:14px;z-index:20}
 #toast a{color:#0057ff}
-</style>
+#addf .go+.go{margin-top:8px}.go.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}</style>
 </head>
 <body>
 <div id="app">
@@ -120,7 +120,9 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
   <section class="sheet" id="add" aria-label="Add a clip">
     <div class="sh"><h2>Add a TikTok</h2><button class="x" data-close aria-label="Close">×</button></div>
     <form id="addf"><label for="link">Video link</label><input id="link" type="url" placeholder="https://www.tiktok.com/@name/video/…" autocomplete="off">
-    <p class="small down" id="lerr"></p><button class="go b" type="submit">Show in feed</button></form>
+    <p class="small down" id="lerr"></p>
+    <button class="go b" type="submit" value="launch">Launch as coin</button>
+    <button class="go ghost" type="submit" value="feed">Just show in feed</button></form>
   </section>
   <section class="sheet" id="launch" aria-label="Launch a coin">
     <div class="sh"><h2>Launch on pump.fun</h2><button class="x" data-close aria-label="Close">×</button></div>
@@ -153,6 +155,6 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
   </section>
   <div id="toast" hidden></div>
 </div>
-<script src="app.js?v=254d474922"></script>
+<script src="app.js?v=495a3839c4"></script>
 </body>
 </html>

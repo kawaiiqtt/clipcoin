@@ -466,9 +466,7 @@ $('feed').addEventListener('click', async e => {
     return;
   }
   if (b.dataset.a === 'trade') {
-    cur = v;
-    if (!pools.get(v.id)) return openLaunch(v);
-    side = 'b'; $('amt').value = pools.get(v.id).kind === 'pump' ? '0.05' : '0.1'; open(trade); await loadHolding(); paintTrade();
+    return openCoin(v);
   }
 });
 $('topics').onclick = e => { const t = e.target.closest('[data-t]')?.dataset.t; if (t && t !== topic) { topic = t; renderFeed(); } };
@@ -481,15 +479,37 @@ $('pre').onclick = e => { const x = e.target.dataset.p; if (!x) return; $('amt')
 $('go').onclick = execute;
 $('wal').onclick = async () => { if (!walletPk) await connect(); else { await refreshWallet(); toast('Need devnet SOL? Use faucet.solana.com', 'https://faucet.solana.com'); } };
 $('addbtn').onclick = () => { $('link').value = ''; $('lerr').textContent = ''; open(addSheet); setTimeout(() => $('link').focus({ preventScroll: true }), 260); };
-$('addf').onsubmit = e => {
+// Fill in a pasted clip's caption, author and cover from TikTok's public oEmbed (allowed from browsers).
+async function fillFromOembed(v) {
+  try {
+    const o = await (await fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent(v.url || `https://www.tiktok.com/video/${v.id}`))).json();
+    if (!v.caption && o.title) v.caption = o.title;
+    if (!v.author && o.author_unique_id) v.author = o.author_unique_id;
+    if (!v.cover && o.thumbnail_url) v.cover = o.thumbnail_url;
+    return true;
+  } catch { return false; }
+}
+// Open a clip's coin: trade it if it's launched, otherwise the launch form.
+async function openCoin(v) {
+  cur = v;
+  if (!pools.get(v.id)) return openLaunch(v);
+  side = 'b'; $('amt').value = pools.get(v.id).kind === 'pump' ? '0.05' : '0.1'; open(trade); await loadHolding(); paintTrade();
+}
+$('addf').onsubmit = async e => {
   e.preventDefault();
+  const launch = e.submitter?.value !== 'feed';
   const u = $('link').value.trim(), id = idOf(u);
   if (!id) { $('lerr').textContent = 'Paste the full video link, like tiktok.com/@name/video/123… (open short vm.tiktok links in a browser first to get it)'; return; }
   let i = videos.findIndex(v => v.id === id);
   topic = 'all';
-  if (i < 0) { videos.unshift({ id, url: u, author: (u.match(/@([^/?]+)/) || [])[1] || '', caption: '', plays: 0, likes: 0, comments: 0, shares: 0, topComments: [] }); i = 0; }
+  const fresh = i < 0;
+  if (fresh) { videos.unshift({ id, url: u, author: (u.match(/@([^/?]+)/) || [])[1] || '', caption: '', plays: 0, likes: 0, comments: 0, shares: 0, topComments: [] }); i = 0; }
+  const v = videos[i];
+  if (fresh || !v.caption) { $('lerr').textContent = ''; await fillFromOembed(v); }
+  unavailable.delete(id);
   renderFeed();
   close(); goTo(document.querySelector(`.clip[data-i="${i}"]`));
+  if (launch) { if (pools.get(id)) toast('This clip is already a coin, opening its trade'); setTimeout(() => openCoin(v), 300); }
 };
 
 // A clip's own Clipcoin page: opens the site on that clip (shared links and the coin's website).
