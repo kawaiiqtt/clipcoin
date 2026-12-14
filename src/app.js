@@ -65,7 +65,13 @@ function markSeen(id) {
   if (seen.has(id)) return; seen.add(id);
   try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen].slice(-3000))); } catch {}
 }
-const unseenFirst = list => [...list.filter(v => !seen.has(v.id)), ...list.filter(v => seen.has(v.id))];
+// For you leans on memes: every other clip is a meme while memes last.
+function memeMix(list) {
+  const m = list.filter(v => v.topic === 'memes'), o = list.filter(v => v.topic !== 'memes'), out = [];
+  while (m.length || o.length) { if (m.length) out.push(m.shift()); if (o.length) out.push(o.shift()); }
+  return out;
+}
+const unseenFirst = list => [...memeMix(list.filter(v => !seen.has(v.id))), ...memeMix(list.filter(v => seen.has(v.id)))];
 let trendingStamp = '';
 async function fetchTrending() {
   // the time query skips GitHub's 10-minute cache, so a new list shows up as soon as it's published
@@ -84,7 +90,7 @@ async function refreshTrending() {
     trendingStamp = d.updated;
     const have = new Map(videos.map(v => [v.id, v]));
     for (const n of d.videos || []) { const o = have.get(n.id); if (o) Object.assign(o, { plays: n.plays, likes: n.likes, comments: n.comments, shares: n.shares, topComments: n.topComments?.length ? n.topComments : o.topComments }); }
-    const fresh = shuffle((d.videos || []).filter(n => !have.has(n.id)));
+    const fresh = memeMix(shuffle((d.videos || []).filter(n => !have.has(n.id))));
     if (!fresh.length) return;
     const feed = $('feed');
     for (const v of fresh) {
