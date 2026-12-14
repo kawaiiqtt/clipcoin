@@ -83,6 +83,18 @@ export async function loadPumpCoins(conn) {
 }
 
 /* ---------- launch ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Irys sometimes can't see a just-sent top-up yet ("failed to post funding tx - <id>"): the SOL is already sent, so keep re-submitting that id.
+async function fundIrys(irys, amount, onStep) {
+  try { return await irys.fund(amount); } catch (e) {
+    const id = String(e?.message || e).match(/funding tx - (\w+)/)?.[1]; if (!id) throw e;
+    for (let i = 0; i < 12; i++) {
+      onStep('Storage top-up sent, waiting for it to confirm…'); await sleep(5000);
+      try { return await irys.funder.submitFundTransaction(id); } catch {}
+    }
+    throw new Error(`Storage top-up ${id} was sent but not credited yet. Wait a minute and press Launch again; it will be used then.`);
+  }
+}
 export async function launchPump({ conn, rpc, wallet, walletPk, video, form, image, onStep, sendTx, Keypair }) {
   const mint = Keypair.generate();
   onStep('Preparing upload…');
@@ -94,7 +106,9 @@ export async function launchPump({ conn, rpc, wallet, walletPk, video, form, ima
   const have = await irys.getBalance();
   // Top up enough for ~50 launches at once (about 0.0005 SOL), so later launches skip this slow step entirely.
   if (have.lt(need)) { onStep('One-time storage top-up (about 0.0005 SOL): approve it, then wait ~30 s for it to confirm…');
-    await irys.fund(need.constructor.max(need.multipliedBy(50), 500000).integerValue()); }
+    await fundIrys(irys, need.constructor.max(need.multipliedBy(50), 500000).integerValue(), onStep);
+    // the storage node credits the top-up a little after it confirms: wait for it, or the uploads are refused
+    for (let i = 0; i < 20 && (await irys.getBalance()).lt(need); i++) { onStep('Waiting for the storage top-up to arrive…'); await sleep(3000); } }
   onStep('Sign to upload the image…');
   const img = await irys.upload(imgBytes, { tags: [{ name: 'Content-Type', value: image.type || 'image/png' }, { name: 'App-Name', value: `${APP_TAG}-image` }] });
   const meta = JSON.stringify({ ...JSON.parse(draft), image: direct(img.id) });
