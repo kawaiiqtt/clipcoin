@@ -7,10 +7,13 @@ const TOKEN = process.env.APIFY_TOKEN;
 // Topics the feed is about. Each video is fetched by one of these hashtags and tagged with its topic.
 export const TOPICS = {
   // weight = share of the feed. News, facts, memes, AI and crypto lead; funny, animals and Gen Z add variety.
-  news:    { label: 'News',        weight: 20, tags: ['news', 'breakingnews', 'worldnews', 'newsupdate'],
-             words: ['news', 'breaking', 'update', 'report', 'announced', 'headline', 'government', 'election', 'outage'] },
-  facts:   { label: 'World facts', weight: 18, tags: ['didyouknow', 'facts', 'worldfacts', 'history', 'science'],
-             words: ['did you know', 'didyouknow', 'fact', 'history', 'science', 'space', 'geography', 'mystery', 'ancient', 'planet', 'ocean', 'world record'] },
+  // strict: the caption itself must mention the topic (a hashtag alone isn't enough); avoid: words that disqualify.
+  news:    { label: 'News',        weight: 20, strict: true, tags: ['news', 'breakingnews', 'worldnews', 'newsupdate'],
+             words: ['news', 'breaking', 'update', 'report', 'announced', 'headline', 'government', 'election', 'outage', 'geopolitic', 'president',
+                     'minister', 'court', 'war', 'ceasefire', 'economy', 'market', 'storm', 'earthquake', 'launch', 'nasa', 'today', 'just in'] },
+  facts:   { label: 'World facts', weight: 18, strict: true, avoid: ['teacher', 'school', 'homework', 'class', 'exam', 'my mom', 'my dad'], tags: ['didyouknow', 'facts', 'worldfacts', 'history', 'science'],
+             words: ['did you know', 'didyouknow', 'fact', 'history', 'historical', 'science', 'space', 'geography', 'mystery', 'ancient', 'planet',
+                     'ocean', 'world record', 'country', 'countries', 'universe', 'discovered', 'scientists', 'explained', 'why do', 'how does', 'largest', 'oldest'] },
   memes:   { label: 'Memes',       weight: 18, tags: ['memes', 'meme', 'brainrot', 'memesdaily'],
              words: ['meme', 'brainrot', 'skibidi', 'sigma', 'rizz', 'aura', 'npc'] },
   ai:      { label: 'AI',          weight: 16, tags: ['ainews', 'artificialintelligence', 'chatgpt', 'aitools'],
@@ -66,6 +69,12 @@ export function topicOf(v) {
   const scored = Object.entries(TOPICS).map(([k, t]) => [k, t.words.filter(w => text.includes(w)).length]).sort((a, b) => b[1] - a[1]);
   return scored[0][1] ? scored[0][0] : null;
 }
+// Strict topics need the caption to actually be about them, and none of their avoid-words.
+export function fitsTopic(v, t) {
+  const T = TOPICS[t], cap = ` ${v.caption} `.toLowerCase();
+  if (T.avoid?.some(w => cap.includes(w))) return false;
+  return !T.strict || T.words.some(w => cap.includes(w));
+}
 export function isPersonal(v) {
   const text = ` ${v.caption} ${(v.tags || []).join(' ')} `.toLowerCase();
   return PERSONAL.some(w => text.includes(w));
@@ -75,7 +84,7 @@ export function curate(vids) {
   const byTopic = {};
   for (const v of vids) {
     if (isPersonal(v) || v.plays < MIN_PLAYS) continue;
-    const t = topicOf(v); if (!t) continue;
+    const t = topicOf(v); if (!t || !fitsTopic(v, t)) continue;
     v.topic = t; (byTopic[t] ||= []).push(v);
   }
   // Each topic gets its weighted share of the feed; a topic short of clips hands its slots to the others.
