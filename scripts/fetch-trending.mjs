@@ -24,8 +24,6 @@ export const TOPICS = {
              words: ['funny', 'comedy', 'lol', 'lmao', '😂', '🤣', 'prank', 'fail'] },
   animals: { label: 'Animals',     weight: 6, queries: ['cute animals', 'funny cats and dogs'],  tags: ['cuteanimals', 'funnyanimals'],
              words: ['cat', 'dog', 'puppy', 'kitten', 'animal', 'pet', 'capybara', 'hamster'] },
-  genz:    { label: 'Gen Z',       weight: 4, queries: ['gen z humor'],  tags: ['genz'],
-             words: ['genz', 'gen z', 'relatable', 'pov', 'slang', 'tiktok trend'] },
 };
 // Only English clips. TikTok's own language/region fields are used when the scraper returns them;
 // the caption text is checked either way (script, everyday English words, South Asian markers).
