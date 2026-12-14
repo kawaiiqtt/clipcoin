@@ -21,7 +21,8 @@ jobs:
           MIN_PLAYS: ${{ vars.MIN_PLAYS }}
           RESULTS_PER_HASHTAG: ${{ vars.RESULTS_PER_HASHTAG }}
           COMMENT_VIDEOS: ${{ vars.COMMENT_VIDEOS }}
-          MIN_MINUTES_BETWEEN_FETCHES: ${{ (inputs.force && '1') || vars.MIN_MINUTES_BETWEEN_FETCHES || '1440' }}
+          POOL_SIZE: ${{ vars.POOL_SIZE }}
+          MIN_MINUTES_BETWEEN_FETCHES: ${{ (inputs.force && '1') || vars.MIN_MINUTES_BETWEEN_FETCHES || '360' }}
       - name: Commit if changed
         run: |
           git config user.name "clipcoin-bot"

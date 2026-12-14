@@ -8,20 +8,18 @@ const TOKEN = process.env.APIFY_TOKEN;
 export const TOPICS = {
   // weight = share of the feed. queries/tags are pools: each fetch searches a random few of each, so the feed varies day to day.
   // strict: the caption itself must mention the topic (a hashtag alone isn't enough); avoid: words that disqualify.
-  news:    { label: 'News',        weight: 20, queries: ['breaking news today', 'world news explained', 'news update today', 'what happened this week', 'global news', 'us news today', 'science news', 'space news nasa', 'weather news storm', 'tech news today', 'economy news explained', 'viral news story'], strict: true, tags: ['news', 'breakingnews', 'worldnews', 'newsupdate', 'currentevents', 'technews', 'sciencenews', 'politics', 'headlines', 'worldevents'],
+  news:    { label: 'News',        weight: 13, n: 2, queries: ['breaking news today', 'world news explained', 'news update today', 'what happened this week', 'global news', 'us news today', 'science news', 'space news nasa', 'weather news storm', 'tech news today', 'economy news explained', 'viral news story'], strict: true, tags: ['news', 'breakingnews', 'worldnews', 'newsupdate', 'currentevents', 'technews', 'sciencenews', 'politics', 'headlines', 'worldevents'],
              words: ['news', 'breaking', 'update', 'report', 'announced', 'headline', 'government', 'election', 'outage', 'geopolitic', 'president',
                      'minister', 'court', 'war', 'ceasefire', 'economy', 'market', 'storm', 'earthquake', 'launch', 'nasa', 'today', 'just in'] },
-  facts:   { label: 'World facts', weight: 18, queries: ['did you know facts', 'interesting facts about the world', 'history facts', 'space facts', 'ocean facts', 'human body facts', 'geography facts', 'ancient history mystery', 'animal facts', 'psychology facts', 'mind blowing facts', 'unsolved mysteries'], strict: true, avoid: ['teacher', 'school', 'homework', 'class', 'exam', 'my mom', 'my dad'], tags: ['didyouknow', 'facts', 'worldfacts', 'history', 'science', 'funfacts', 'spacefacts', 'historytok', 'sciencetok', 'learnontiktok', 'mindblown', 'geography'],
+  facts:   { label: 'World facts', weight: 13, n: 2, queries: ['did you know facts', 'interesting facts about the world', 'history facts', 'space facts', 'ocean facts', 'human body facts', 'geography facts', 'ancient history mystery', 'animal facts', 'psychology facts', 'mind blowing facts', 'unsolved mysteries'], strict: true, avoid: ['teacher', 'school', 'homework', 'class', 'exam', 'my mom', 'my dad'], tags: ['didyouknow', 'facts', 'worldfacts', 'history', 'science', 'funfacts', 'spacefacts', 'historytok', 'sciencetok', 'learnontiktok', 'mindblown', 'geography'],
              words: ['did you know', 'didyouknow', 'fact', 'history', 'historical', 'science', 'space', 'geography', 'mystery', 'ancient', 'planet',
                      'ocean', 'world record', 'country', 'countries', 'universe', 'discovered', 'scientists', 'explained', 'why do', 'how does', 'largest', 'oldest'] },
-  memes:   { label: 'Memes',       weight: 18, queries: ['meme compilation', 'brainrot memes', 'funny memes 2026', 'relatable memes', 'dank memes', 'meme edit', 'reaction meme', 'viral meme trend', 'gaming memes', 'meme sound'], tags: ['memes', 'meme', 'brainrot', 'memesdaily', 'dankmemes', 'relatablememes', 'memetok', 'shitpost', 'gamingmemes', 'memecompilation'],
+  memes:   { label: 'Memes',       weight: 30, n: 4, queries: ['meme compilation', 'try not to laugh', 'funny fails', 'unexpected moments', 'funny reactions', 'shitpost video', 'cursed memes', 'meme review', 'skibidi meme', 'npc meme', 'cat meme', 'dog meme', 'brainrot memes', 'funny memes 2026', 'relatable memes', 'dank memes', 'meme edit', 'reaction meme', 'viral meme trend', 'gaming memes', 'meme sound'], tags: ['memes', 'meme', 'brainrot', 'memesdaily', 'dankmemes', 'relatablememes', 'memetok', 'shitpost', 'gamingmemes', 'memecompilation', 'funnymemes', 'trynottolaugh', 'fail', 'cursed', 'catmeme', 'dogmeme'],
              words: ['meme', 'brainrot', 'skibidi', 'sigma', 'rizz', 'aura', 'npc'] },
-  crypto:  { label: 'Crypto',      weight: 16, queries: ['crypto news today', 'bitcoin price', 'solana memecoin', 'ethereum news', 'crypto market crash', 'altcoin season', 'memecoin pump', 'crypto explained', 'bitcoin halving', 'crypto trading tips'], tags: ['crypto', 'bitcoin', 'memecoin', 'cryptonews', 'solana', 'ethereum', 'cryptotrading', 'btc', 'altcoins', 'web3'],
+  crypto:  { label: 'Crypto',      weight: 16, n: 2, queries: ['crypto news today', 'bitcoin price', 'solana memecoin', 'ethereum news', 'crypto market crash', 'altcoin season', 'memecoin pump', 'crypto explained', 'bitcoin halving', 'crypto trading tips'], tags: ['crypto', 'bitcoin', 'memecoin', 'cryptonews', 'solana', 'ethereum', 'cryptotrading', 'btc', 'altcoins', 'web3'],
              words: ['crypto', 'bitcoin', 'btc', 'solana', 'memecoin', 'ethereum', 'eth', 'web3', 'pump.fun', 'pumpfun', 'altcoin'] },
-  funny:   { label: 'Funny',       weight: 8, queries: ['funny video', 'try not to laugh', 'funny fails', 'prank video', 'comedy skit', 'funny moments caught on camera', 'unexpected moments', 'funny street interview', 'funny reactions', 'stand up comedy clip'],  tags: ['funny', 'comedy', 'fail', 'prank', 'skit', 'funnyvideos', 'comedyvideo', 'funnymoments', 'trynottolaugh', 'standupcomedy'],
-             words: ['funny', 'comedy', 'lol', 'lmao', '😂', '🤣', 'prank', 'fail'] },
-  animals: { label: 'Animals',     weight: 15, queries: ['cute puppy', 'funny cat', 'cute pets', 'dog being silly', 'kitten playing', 'golden retriever', 'parrot talking', 'baby animals', 'funny dog reaction', 'cat zoomies', 'farm animals', 'bunny cute', 'otter', 'capybara'],  tags: ['dogsoftiktok', 'catsoftiktok', 'cutepets', 'puppy', 'kitten', 'petsoftiktok', 'goldenretriever', 'parrot', 'babyanimals', 'funnydog', 'funnycat', 'capybara'],
-             words: ['cat', 'dog', 'puppy', 'kitten', 'animal', 'pet', 'capybara', 'hamster'] },
+  animals: { label: 'Animals',     weight: 28, n: 4, queries: ['cute puppy', 'funny animals', 'cute animals', 'dog doing tricks', 'cat being dramatic', 'husky talking', 'corgi', 'baby goat', 'duck', 'hamster', 'red panda', 'pet rescue', 'horse', 'pig being cute', 'wildlife caught on camera', 'funny cat', 'cute pets', 'dog being silly', 'kitten playing', 'golden retriever', 'parrot talking', 'baby animals', 'funny dog reaction', 'cat zoomies', 'farm animals', 'bunny cute', 'otter', 'capybara'],  tags: ['dogsoftiktok', 'catsoftiktok', 'cutepets', 'puppy', 'kitten', 'petsoftiktok', 'goldenretriever', 'parrot', 'babyanimals', 'funnydog', 'funnycat', 'capybara', 'animals', 'funnyanimals', 'cuteanimals', 'dog', 'cat', 'husky', 'corgi', 'pets', 'wildlife'],
+             words: ['cat', 'dog', 'puppy', 'kitten', 'animal', 'pet', 'capybara', 'hamster', 'husky', 'corgi', 'bunny', 'parrot', 'goat', 'duck'] },
 };
 // Only English clips. TikTok's own language/region fields are used when the scraper returns them;
 // the caption text is checked either way (script, everyday English words, South Asian markers).
@@ -63,7 +61,7 @@ export function isEnglish(v) {
 // No AI-made videos (generated clips, CGI). TikTok's AI label is used when the scraper returns it.
 const AI_MADE = /(#ai(gc|generated|art|video|videos|animal|animals|animation|film|movie|shorts|story|comedy)?\b|\bai[- ]?(generated|made|video|art|animation)\b|made with ai|generated (by|with)|\b(sora|veo ?\d?|kling|hailuo|midjourney|pika ?labs|runway ?ml|luma ?ai|minimax|seedance|higgsfield)\b|#cgi\b|#3d(animation|render)\b)/i;
 // AI 'animal olympics' compilations: animals doing sports, game shows and savannah 'comedy'
-const AI_ANIMAL = /(savannah ?(comedy|madness)|nature ?comedy|animal ?comedy|crazyanimals|kasongo|championship|olympic|gymnastic|trampoline|long jump|high jump|talent show|who wins|competition|challenge|tournament|race|marathon|boxing|wrestling|cooking show|game show)/i;
+const AI_ANIMAL = /\b(savannah ?(comedy|madness)|nature ?comedy|animal ?comedy|crazyanimals|kasongo|championship|olympic|gymnastic|trampoline|long jump|high jump|talent show|who wins|competition|challenge|tournament|race|marathon|boxing|wrestling|cooking show|game show)\b/i;
 export function isAIMade(v) {
   if (v.aigc) return true;
   const text = `${v.caption} ${(v.tags || []).map(t => '#' + t).join(' ')}`;
@@ -74,12 +72,12 @@ export function isAIMade(v) {
 const PERSONAL = ['grwm', 'getreadywithme', 'dayinmylife', 'day in my life', 'ditl', 'vlog', 'storytime', 'story time', 'mylife',
   'relationship', 'boyfriend', 'girlfriend', 'husband', 'wife', 'pregnan', 'wedding', 'breakup', 'divorce', 'momlife', 'dadlife',
   'mom life', '#baby', '#child', '#kids', 'toddler', 'routine', 'ootd', 'outfit', 'makeup', 'skincare', 'family', 'my baby', 'gender reveal', 'funeral', 'rip ', 'truecrime', 'true crime', 'murder', 'missing person', 'bullying', 'haul', 'replying to @'];
-const PER_TAG = Number(process.env.RESULTS_PER_HASHTAG || 15);       // Apify bills per result: hashtags x this
+const PER_TAG = Number(process.env.RESULTS_PER_HASHTAG || 8);       // Apify bills per result: hashtags x this
 const FEED_SIZE = Number(process.env.FEED_SIZE || 100);
 const MAX_PER_AUTHOR = Number(process.env.MAX_PER_AUTHOR || 2);
 const MIN_PLAYS = Number(process.env.MIN_PLAYS || 20000);           // ignore clips nobody has watched yet
 const COMMENT_VIDEOS = Number(process.env.COMMENT_VIDEOS || 100);      // videos that get top comments (every clip in the feed)
-const COMMENTS_EACH = Number(process.env.COMMENTS_PER_VIDEO || 10);
+const COMMENTS_EACH = Number(process.env.COMMENTS_PER_VIDEO || 5);
 const MIN_MINUTES = Number(process.env.MIN_MINUTES_BETWEEN_FETCHES || 0); // skip runs that come too soon, to save credits
 const idOf = u => (String(u).match(/\/video\/(\d+)/) || [])[1];
 
@@ -126,12 +124,17 @@ export function isPersonal(v) {
 }
 // Keep only on-topic, non-personal clips; take the fastest-rising few of each topic; interleave so the feed mixes topics.
 export function curate(vids) {
-  const byTopic = {};
+  const byTopic = {}, why = {};
+  const drop = (v, r) => { const k = `${topicOf(v) || '?'}:${r}`; why[k] = (why[k] || 0) + 1; };
   for (const v of vids) {
-    if (isPersonal(v) || !isEnglish(v) || isAIMade(v) || v.plays < MIN_PLAYS) continue;
-    const t = topicOf(v); if (!t || !fitsTopic(v, t)) continue;
+    if (isPersonal(v)) { drop(v, 'personal'); continue; }
+    if (!isEnglish(v)) { drop(v, 'language'); continue; }
+    if (isAIMade(v)) { drop(v, 'ai'); continue; }
+    if (v.plays < MIN_PLAYS) { drop(v, 'few-views'); continue; }
+    const t = topicOf(v); if (!t || !fitsTopic(v, t)) { drop(v, 'off-topic'); continue; }
     v.topic = t; (byTopic[t] ||= []).push(v);
   }
+  if (vids.length > 20) console.log('dropped:', JSON.stringify(why), 'kept:', JSON.stringify(Object.fromEntries(Object.entries(byTopic).map(([k, l]) => [k, l.length]))));
   // Each topic gets its weighted share of the feed; a topic short of clips hands its slots to the others.
   const keys = Object.keys(TOPICS), total = keys.reduce((s, k) => s + TOPICS[k].weight, 0);
   // at most MAX_PER_AUTHOR clips from one creator across the whole feed, so no account dominates a topic
@@ -156,15 +159,17 @@ export function curate(vids) {
   return out;
 }
 
-const PER_QUERY = Number(process.env.RESULTS_PER_QUERY || 12);
-const TAGS_PER_TOPIC = Number(process.env.TAGS_PER_TOPIC || 4), QUERIES_PER_TOPIC = Number(process.env.QUERIES_PER_TOPIC || 4);
+const PER_QUERY = Number(process.env.RESULTS_PER_QUERY || 8);
+// how many hashtags and searches each topic gets per fetch (memes and animals get more)
+const per = t => Number(process.env.SEARCHES_PER_TOPIC || 0) || t.n || 2;
+const POOL_SIZE = Number(process.env.POOL_SIZE || 300); // clips kept across fetches, so the feed keeps growing instead of repeating
 const sample = (list, n) => list.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
-async function fromApify() {
+async function fromApify(known = new Set()) {
   const base = { shouldDownloadVideos: false, shouldDownloadCovers: false };
   // two searches: by hashtag, and by keywords (finds clips that use no hashtags at all)
   const [byTag, byQuery] = await Promise.all([
-    apify('clockworks~tiktok-scraper', { ...base, hashtags: Object.values(TOPICS).flatMap(t => sample(t.tags, TAGS_PER_TOPIC)), resultsPerPage: PER_TAG }),
-    apify('clockworks~tiktok-scraper', { ...base, searchQueries: Object.values(TOPICS).flatMap(t => sample(t.queries || [], QUERIES_PER_TOPIC)), searchSection: '/video', resultsPerPage: PER_QUERY })
+    apify('clockworks~tiktok-scraper', { ...base, hashtags: Object.values(TOPICS).flatMap(t => sample(t.tags, per(t))), resultsPerPage: PER_TAG }),
+    apify('clockworks~tiktok-scraper', { ...base, searchQueries: Object.values(TOPICS).flatMap(t => sample(t.queries || [], per(t))), searchSection: '/video', resultsPerPage: PER_QUERY })
       .catch(e => { console.warn('keyword search skipped:', e.message); return []; }),
   ]);
   console.log(`hashtag results: ${byTag.length}, keyword results: ${byQuery.length}`);
@@ -188,7 +193,7 @@ async function fromApify() {
   vids.length = 0; vids.push(...picked);
   if (COMMENT_VIDEOS > 0) {
     // in batches, so each Apify run finishes inside its time limit
-    const want = vids.slice(0, COMMENT_VIDEOS);
+    const want = vids.filter(v => !known.has(v.id)).slice(0, COMMENT_VIDEOS);
     for (let k = 0; k < want.length; k += 20) {
       try {
         const cs = await apify('clockworks~tiktok-comments-scraper', {
@@ -240,6 +245,18 @@ export async function saveCovers(videos) {
   console.log(`thumbnails: ${saved} new, ${videos.filter(v => v.localCover).length} of ${videos.length} saved`);
 }
 
+// New clips join the clips kept from earlier fetches; each topic keeps its share of POOL_SIZE, newest first.
+export function pool(fresh, prev) {
+  const keys = Object.keys(TOPICS), total = keys.reduce((s, k) => s + TOPICS[k].weight, 0);
+  const now = new Date().toISOString(), byId = new Map(prev.map(v => [v.id, v]));
+  fresh.forEach(v => { v.added = byId.get(v.id)?.added || now; if (!v.topComments?.length && byId.get(v.id)) v.topComments = byId.get(v.id).topComments; });
+  const ids = new Set(fresh.map(v => v.id));
+  const all = [...fresh, ...prev.filter(v => !ids.has(v.id) && TOPICS[v.topic])];
+  const out = [];
+  for (const k of keys) out.push(...all.filter(v => v.topic === k).slice(0, Math.round(POOL_SIZE * TOPICS[k].weight / total)));
+  return out;
+}
+
 const isMain = import.meta.url === `file://${process.argv[1]}`;
 if (isMain && TOKEN && MIN_MINUTES) {
   const prev = JSON.parse(await readFile('data/trending.json', 'utf8').catch(() => '{}'));
@@ -255,8 +272,11 @@ if (process.argv[2] === '--rerank') {
   await writeFile('data/trending.json', JSON.stringify(d, null, 1)); console.log('re-ranked', d.videos.length); process.exit(0);
 }
 if (!isMain) { /* imported for tests */ } else {
-const videos = TOKEN ? await fromApify() : await fromSeed();
-if (!videos.length) { console.error('No videos found; keeping the previous list.'); process.exit(0); }
+const prevData = JSON.parse(await readFile('data/trending.json', 'utf8').catch(() => '{}'));
+const fresh = TOKEN ? await fromApify(new Set((prevData.videos || []).map(v => v.id))) : await fromSeed();
+if (!fresh.length) { console.error('No videos found; keeping the previous list.'); process.exit(0); }
+const videos = TOKEN ? pool(fresh, prevData.videos || []) : fresh;
+console.log(`${fresh.length} fetched, ${videos.length} in the feed`);
 await saveCovers(videos);
 await writeFile('data/trending.json', JSON.stringify({
   updated: new Date().toISOString(), source: TOKEN ? 'apify' : 'seed', videos }, null, 1));

@@ -42,7 +42,7 @@ let poolConfig = null;
 let wallet = null, walletPk = null, walletSol = 0;
 let cur = null, side = 'b', holding = 0;
 let topic = 'all';
-const TOPICS = [['all', 'For you'], ['memes', 'Memes'], ['crypto', 'Crypto'], ['funny', 'Funny'], ['animals', 'Animals'], ['news', 'News'], ['facts', 'World facts']];
+const TOPICS = [['all', 'For you'], ['memes', 'Memes'], ['crypto', 'Crypto'], ['animals', 'Animals'], ['news', 'News'], ['facts', 'World facts']];
 
 /* ---------- toast ---------- */
 function toast(msg, link) {
@@ -674,5 +674,5 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
   }
   provider()?.connect?.({ onlyIfTrusted: true }).then(r => { wallet = provider(); walletPk = new PublicKey((r?.publicKey || wallet.publicKey).toString()); refreshWallet(); }).catch(() => {});
   setInterval(async () => { try { await loadAll(); videos.forEach((_, i) => paintTok(i)); } catch {} }, 20000);
-  setInterval(refreshTrending, 3 * 60 * 1000);
+  setInterval(refreshTrending, 10 * 60 * 1000);
 })();
