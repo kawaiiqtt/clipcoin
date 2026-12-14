@@ -112,19 +112,23 @@ function renderTopics() {
 function renderFeed() {
   const feed = $('feed');
   renderTopics();
-  const shown = videos.map((v, i) => [v, i]).filter(([v]) => topic === 'all' || v.topic === topic);
+  const shown = videos.map((v, i) => [v, i]).filter(([v]) => (topic === 'all' || v.topic === topic) && (!unavailable.has(v.id) || pools.has(v.id)));
   if (!shown.length) {
     feed.innerHTML = `<section class="empty"><h2>No clips yet</h2><p>The trending list fills in automatically every 30 minutes once the refresh job has a data source. You can launch any TikTok right now: paste its link with <b>Add clip</b> above.</p></section>`;
     return;
   }
   feed.innerHTML = shown.map(([v, i]) => `<article class="clip" data-i="${i}">
     <div class="player" data-id="${esc(v.id)}">${v.cover ? `<img src="${esc(v.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>
-    <div class="rail">
-      <a class="rb" href="${esc(v.url || `https://www.tiktok.com/video/${v.id}`)}" target="_blank" rel="noopener" aria-label="Open on TikTok">${heart}<span>${v.likes ? num(v.likes) : 'TikTok'}</span></a>
-      <button class="rb" data-a="cm" aria-label="Comments">${bub}<span>${v.comments ? num(v.comments) : '—'}</span></button>
-      <button class="rb" data-a="share" aria-label="Copy link">${shr}<span>${v.shares ? num(v.shares) : 'Share'}</span></button>
+    <div class="meta">
+      <div class="who"><b>@${esc(v.author || 'tiktok')}</b>${v.caption ? `<p>${esc(v.caption.slice(0, 160))}</p>` : ''}</div>
+      <div class="stats-row">
+        ${v.plays ? `<span>${num(v.plays)} views</span>` : ''}${v.likes ? `<span>${heart}${num(v.likes)}</span>` : ''}
+        <button data-a="cm">${bub}${v.comments ? num(v.comments) : 'Comments'}</button>
+        <button data-a="share">${shr}Share</button>
+        <a href="${esc(v.url || `https://www.tiktok.com/video/${v.id}`)}" target="_blank" rel="noopener">Open in TikTok</a>
+        <button data-a="skip" title="Hide this clip if it won't play">Skip</button>
+      </div>
     </div>
-    <div class="meta"><b>@${esc(v.author || 'tiktok')}</b>${v.caption ? `<p>${esc(v.caption.slice(0, 140))}</p>` : ''}${v.plays ? `<div class="snd">${num(v.plays)} views</div>` : ''}</div>
     <div class="tok"><div class="t"></div><button class="cta" data-a="trade"></button></div>
   </article>`).join('');
   shown.forEach(([, i]) => paintTok(i));
@@ -160,12 +164,63 @@ function startPlayback(frame) {
   }, ms));
 }
 function paintSound() { $('sound').hidden = soundOn; }
+
+// Some clips can't be embedded (creator turned embedding off, deleted, private or region-blocked).
+// TikTok's player tells the page through postMessage; when a clip errors, or never becomes ready,
+// Clipcoin skips it and remembers it on this device.
+const UNAVAIL_KEY = 'clipcoin-unavailable';
+let unavailable = new Set();
+try { unavailable = new Set(JSON.parse(localStorage.getItem(UNAVAIL_KEY) || '[]')); } catch {}
+const readyFrames = new WeakSet(), playingFrames = new WeakSet();
+let playerTalks = false; // only trust the watchdog once some clip has reported ready in this session
+function markUnavailable(frame, why, remember = false) {
+  const clip = frame?.closest('.clip'); if (!clip || clip.dataset.gone) return;
+  const id = clip.querySelector('.player').dataset.id;
+  clip.dataset.gone = '1';
+  if (remember) { unavailable.add(id); try { localStorage.setItem(UNAVAIL_KEY, JSON.stringify([...unavailable].slice(-500))); } catch {} }
+  if (frame === active) {
+    toast(why === 'skipped by viewer' ? 'Clip hidden' : "This clip can't play outside TikTok, skipping");
+    const next = clip.nextElementSibling;
+    setTimeout(() => { next?.scrollIntoView({ behavior: 'smooth' }); setTimeout(() => clip.remove(), 900); }, 1200);
+  } else clip.remove();
+  if (new URLSearchParams(location.search).has('debug')) console.log('unavailable', id, why);
+}
+// Errors: permanent ones (unavailable, deleted, private, region or embed blocked) skip the clip and are remembered;
+// temporary ones (rate limits, network) reload the player once and never hide the clip; unclear ones skip for this visit.
+const PERMANENT = /UNAVAILABLE|NOT_?FOUND|DELETED|REMOVED|PRIVATE|BAN|EMBED|REGION|NOT_?ALLOWED|FORBIDDEN|AUDIT|REVIEW/i;
+const TEMPORARY = /TOO_MANY|RATE|NETWORK|TIMEOUT|OFFLINE|BUSY|SERVER/i;
+const errState = new WeakMap(); // frame -> { type, timer, retried }
+function onPlayerError(frame, d) {
+  const st = errState.get(frame) || {}; errState.set(frame, st);
+  const type = d.type === 'onPlayerError' ? String(d.value?.errorType || d.value?.errorCode || '') : '';
+  if (type) st.type = type;
+  clearTimeout(st.timer);
+  // wait briefly: a bare onError is usually followed by onPlayerError with the details
+  st.timer = setTimeout(() => {
+    if (!frame.isConnected) return;
+    if (TEMPORARY.test(st.type || '')) {
+      if (st.retried) return; // leave it: the viewer can tap play or open in TikTok
+      st.retried = true; st.type = '';
+      setTimeout(() => { if (frame.isConnected) frame.src = frame.src; }, 4000);
+      return;
+    }
+    markUnavailable(frame, 'error ' + (st.type || 'unknown'), PERMANENT.test(st.type || ''));
+  }, 800);
+}
+function watchdog(frame) {
+  // No "ready" from the player within 12 s means it is showing TikTok's "Video currently unavailable" page.
+  setTimeout(() => { if (playerTalks && frame.isConnected && !readyFrames.has(frame) && !playingFrames.has(frame) && navigator.onLine) markUnavailable(frame, 'no ready'); }, 12000);
+}
 addEventListener('message', e => {
   if (e.origin !== 'https://www.tiktok.com') return;
   let d = e.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch { return; } }
   if (!d?.['x-tiktok-player']) return;
   const frame = [...document.querySelectorAll('.player iframe')].find(f => f.contentWindow === e.source);
-  if (d.type === 'onPlayerReady' && frame === active) startPlayback(frame);
+  if (new URLSearchParams(location.search).has('debug')) console.log('tiktok player', d.type, d.value);
+  if (!frame) return;
+  if (d.type === 'onPlayerReady') { playerTalks = true; readyFrames.add(frame); if (frame === active) startPlayback(frame); }
+  if (d.type === 'onStateChange' && d.value === 1 || d.type === 'onCurrentTime') playingFrames.add(frame);
+  if (d.type === 'onError' || d.type === 'onPlayerError') onPlayerError(frame, d);
   if (d.type === 'onMute' && frame === active && d.value === false && !soundOn) { soundOn = true; paintSound(); } // viewer unmuted inside the player
 });
 function observe() {
@@ -179,6 +234,7 @@ function observe() {
           `<iframe src="https://www.tiktok.com/player/v1/${encodeURIComponent(id)}?autoplay=1&loop=1&music_info=1&description=0&rel=0&native_context_menu=0&closed_caption=0&controls=1&progress_bar=1&play_button=1&volume_control=1" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen title="TikTok video"></iframe>`);
         f = pl.querySelector('iframe');
         f.addEventListener('load', () => startPlayback(f));
+        watchdog(f);
       }
       active = f; startPlayback(f);
     } else {
@@ -390,6 +446,12 @@ $('feed').addEventListener('click', async e => {
       : '<p class="muted">Top comments appear here after the next trending refresh.</p>')
       + `<p><a href="${esc(v.url || `https://www.tiktok.com/video/${v.id}`)}" target="_blank" rel="noopener">Read all comments on TikTok</a></p>`;
     open(cmts);
+  }
+  if (b.dataset.a === 'skip') {
+    const clip = b.closest('.clip'), f = clip.querySelector('iframe');
+    if (f) { active = f; markUnavailable(f, 'skipped by viewer', true); }
+    else { clip.nextElementSibling?.scrollIntoView({ behavior: 'smooth' }); unavailable.add(v.id); try { localStorage.setItem(UNAVAIL_KEY, JSON.stringify([...unavailable])); } catch {} setTimeout(() => clip.remove(), 900); }
+    return;
   }
   if (b.dataset.a === 'share') navigator.clipboard?.writeText(location.href.split('#')[0] + '#' + v.id).then(() => toast('Link copied'), () => toast('Copy not allowed here'));
   if (b.dataset.a === 'trade') {
