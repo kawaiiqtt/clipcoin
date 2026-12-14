@@ -38,12 +38,18 @@ function toast(msg, link) {
 }
 
 /* ---------- data ---------- */
+// A fresh order on every visit: a weighted shuffle, so hotter clips still tend to come first
+// but no two visitors (or reloads) see the same feed. The list arrives ranked, best first.
+function shuffle(list) {
+  const n = list.length;
+  return list.map((v, i) => [v, Math.random() ** (1 / (1 + 2 * (n - i) / n))]).sort((a, b) => b[1] - a[1]).map(([v]) => v);
+}
 async function loadTrending() {
   try {
     const r = await fetch('data/trending.json', { cache: 'no-store' });
     const d = await r.json();
     if (d.updated) $('upd').textContent = 'updated ' + new Date(d.updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    return d.videos || [];
+    return shuffle(d.videos || []);
   } catch { return []; }
 }
 
@@ -130,7 +136,6 @@ function renderFeed() {
         ${v.plays ? `<span>${num(v.plays)} views</span>` : ''}${v.likes ? `<span>${heart}${num(v.likes)}</span>` : ''}
         <button data-a="cm">${bub}${v.comments ? num(v.comments) : 'Comments'}</button>
         <button data-a="share">${shr}Share</button>
-        <a href="${esc(v.url || `https://www.tiktok.com/video/${v.id}`)}" target="_blank" rel="noopener">Open in TikTok</a>
         <button data-a="skip" title="Hide this clip if it won't play">Skip</button>
       </div>
     </div>
@@ -236,7 +241,7 @@ function observe() {
       let f = pl.querySelector('iframe');
       if (!f) {
         pl.insertAdjacentHTML('beforeend',
-          `<iframe src="https://www.tiktok.com/player/v1/${encodeURIComponent(id)}?autoplay=1&loop=1&music_info=1&description=0&rel=0&native_context_menu=0&closed_caption=0&controls=1&progress_bar=1&play_button=1&volume_control=1" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen title="TikTok video"></iframe>`);
+          `<iframe src="https://www.tiktok.com/player/v1/${encodeURIComponent(id)}?autoplay=1&loop=1&music_info=0&description=0&rel=0&native_context_menu=0&closed_caption=0&controls=1&progress_bar=1&play_button=1&volume_control=1" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen title="TikTok video"></iframe>`);
         f = pl.querySelector('iframe');
         f.addEventListener('load', () => startPlayback(f));
         watchdog(f);
@@ -454,7 +459,12 @@ $('feed').addEventListener('click', async e => {
     else { goTo(clip.nextElementSibling, true); unavailable.add(v.id); try { localStorage.setItem(UNAVAIL_KEY, JSON.stringify([...unavailable])); } catch {} setTimeout(() => clip.remove(), 900); }
     return;
   }
-  if (b.dataset.a === 'share') copyText(clipLink(v.id)).then(ok => toast(ok ? 'Clipcoin link copied' : 'Copy not allowed here'));
+  if (b.dataset.a === 'share') {   // copy this clip's Clipcoin link; never leave the site
+    e.preventDefault(); e.stopPropagation();
+    const link = clipLink(v.id);
+    copyText(link).then(ok => toast(ok ? 'Link copied: share this clip on Clipcoin' : `Copy this link: ${link}`));
+    return;
+  }
   if (b.dataset.a === 'trade') {
     cur = v;
     if (!pools.get(v.id)) return openLaunch(v);
