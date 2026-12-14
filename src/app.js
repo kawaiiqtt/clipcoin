@@ -128,18 +128,54 @@ function paintTok(i) {
 }
 
 // Only the clip on screen gets a live TikTok player; others are torn down to save memory.
-let io;
+// Playback: every clip autoplays when it scrolls into view. Browsers only allow sound after the
+// viewer taps once, so the first tap on "Tap for sound" turns audio on for the rest of the session.
+let io, active = null;
+let soundOn = false; // browsers need a fresh tap for sound on every page load
+function tell(frame, type, value) {
+  frame?.contentWindow?.postMessage({ 'x-tiktok-player': true, type, value }, 'https://www.tiktok.com');
+}
+function startPlayback(frame) {
+  // The player ignores commands until it is ready, so repeat a few times after load.
+  [0, 400, 1200, 2500].forEach(ms => setTimeout(() => {
+    if (frame !== active) return;
+    tell(frame, soundOn ? 'unMute' : 'mute'); tell(frame, 'play');
+  }, ms));
+}
+function paintSound() { $('sound').hidden = soundOn; }
+addEventListener('message', e => {
+  if (e.origin !== 'https://www.tiktok.com') return;
+  let d = e.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch { return; } }
+  if (!d?.['x-tiktok-player']) return;
+  const frame = [...document.querySelectorAll('.player iframe')].find(f => f.contentWindow === e.source);
+  if (d.type === 'onPlayerReady' && frame === active) startPlayback(frame);
+  if (d.type === 'onMute' && frame === active && d.value === false && !soundOn) { soundOn = true; paintSound(); } // viewer unmuted inside the player
+});
 function observe() {
   io?.disconnect();
   io = new IntersectionObserver(es => es.forEach(e => {
     const pl = e.target.querySelector('.player'), id = pl.dataset.id;
     if (e.isIntersecting && e.intersectionRatio > 0.6) {
-      if (!pl.querySelector('iframe')) pl.insertAdjacentHTML('beforeend',
-        `<iframe src="https://www.tiktok.com/player/v1/${encodeURIComponent(id)}?autoplay=1&loop=1&music_info=1&description=0&rel=0&native_context_menu=0&closed_caption=0" allow="autoplay; fullscreen; encrypted-media" allowfullscreen title="TikTok video"></iframe>`);
-    } else pl.querySelector('iframe')?.remove();
+      let f = pl.querySelector('iframe');
+      if (!f) {
+        pl.insertAdjacentHTML('beforeend',
+          `<iframe src="https://www.tiktok.com/player/v1/${encodeURIComponent(id)}?autoplay=1&loop=1&music_info=1&description=0&rel=0&native_context_menu=0&closed_caption=0&controls=1&progress_bar=1&play_button=1&volume_control=1" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen title="TikTok video"></iframe>`);
+        f = pl.querySelector('iframe');
+        f.addEventListener('load', () => startPlayback(f));
+      }
+      active = f; startPlayback(f);
+    } else {
+      const f = pl.querySelector('iframe');
+      if (f) { if (f === active) active = null; f.remove(); }
+    }
   }), { threshold: [0, 0.6] });
   document.querySelectorAll('.clip').forEach(c => io.observe(c));
 }
+$('sound').onclick = () => {
+  soundOn = true;
+  paintSound(); if (active) { tell(active, 'unMute'); tell(active, 'play'); }
+};
+paintSound();
 
 /* ---------- wallet ---------- */
 function provider() { return window.phantom?.solana || window.solflare || window.backpack || window.solana || null; }

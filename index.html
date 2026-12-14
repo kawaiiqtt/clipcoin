@@ -25,6 +25,8 @@ header small{display:block;font:400 13px Inter;color:var(--dim);margin-top:2px}
 #topics::-webkit-scrollbar{display:none}
 #topics button{flex:none;background:#0009;border:1px solid #ffffff2e;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;min-height:36px;color:#ddd}
 #topics button.on{background:#fff;color:#000;border-color:#fff}
+#sound{position:absolute;top:116px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:8px;background:#fff;color:#000;font-weight:700;font-size:15px;border-radius:999px;padding:10px 18px;min-height:44px;box-shadow:0 4px 20px #0008}
+#sound[hidden]{display:none}#sound svg{width:20px;height:20px;fill:#000}
 #feed{flex:1;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none}
 #feed::-webkit-scrollbar{display:none}
 .clip{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#111}
@@ -85,6 +87,7 @@ label{font-size:13px;color:var(--dim)}
   </header>
   <nav id="topics" aria-label="Topics"></nav>
   <main id="feed" aria-label="Video feed"><section class="empty"><h2>Loading clips…</h2></section></main>
+  <button id="sound" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>Tap for sound</button>
   <div class="scrim" id="scrim"></div>
   <section class="sheet" id="trade" aria-label="Trade">
     <div class="sh"><h2 id="tt">Trade</h2><button class="x" data-close aria-label="Close">×</button></div>
