@@ -1,1 +1,3 @@
-import { Buffer } from 'buffer'; export { Buffer };
+import { Buffer } from 'buffer';
+import process from 'process/browser.js';
+export { Buffer, process };
