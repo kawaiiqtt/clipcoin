@@ -392,11 +392,11 @@ async function setLaunchImage(blob) {
 }
 async function openLaunch(v) {
   launchVideo = v;
-  const sg = suggest(v.caption || '', v.author || '');
+  const sg = suggest(v.caption || '', v.author || '', { topic: v.topic, comments: v.topComments || [] });
   const name = sg.name;
   $('lname').value = name; $('lsym').value = sg.tickers[0]; delete $('lsym').dataset.edited;
   $('lsugg').innerHTML = sg.tickers.map(t => `<button type="button" data-tk="${esc(t)}">$${esc(t)}</button>`).join('');
-  $('lweb').value = v.url || `https://www.tiktok.com/video/${v.id}`; $('ldesc').value = (v.caption || '').replace(/#\S+/g, '').trim().slice(0, 300);
+  $('lweb').value = clipLink(v.id); $('ldesc').value = (v.caption || '').replace(/#\S+/g, '').trim().slice(0, 300);
   $('lx').value = ''; $('ltg').value = ''; $('lbuy').value = '0.05'; $('lfile').value = '';
   $('lvid').textContent = v.author ? `From @${v.author}'s TikTok` : 'From this TikTok';
   $('lstep').textContent = ''; $('lgo').disabled = false; $('lgo').textContent = walletPk ? 'Launch coin' : 'Connect wallet';
@@ -416,8 +416,8 @@ $('lform').onsubmit = async e => {
   if (!walletPk) { if (await connect()) $('lgo').textContent = 'Launch coin'; return; }
   const form = { name: $('lname').value.trim(), symbol: $('lsym').value.trim(), description: $('ldesc').value.trim(),
     twitter: $('lx').value.trim(), telegram: $('ltg').value.trim(),
-    // the website is always the clip and can't be changed
-    website: launchVideo.url || `https://www.tiktok.com/video/${launchVideo.id}`, buy: parseFloat($('lbuy').value) || 0 };
+    // the website is always the clip's own Clipcoin page and can't be changed
+    website: clipLink(launchVideo.id), buy: parseFloat($('lbuy').value) || 0 };
   if (!form.name || !form.symbol) return toast('Add a name and ticker');
   if (form.buy <= 0) return toast('Set a first buy above 0 SOL');
   if (form.buy + 0.03 > walletSol) return toast('Not enough devnet SOL. Get some at faucet.solana.com');
@@ -454,7 +454,7 @@ $('feed').addEventListener('click', async e => {
     else { goTo(clip.nextElementSibling, true); unavailable.add(v.id); try { localStorage.setItem(UNAVAIL_KEY, JSON.stringify([...unavailable])); } catch {} setTimeout(() => clip.remove(), 900); }
     return;
   }
-  if (b.dataset.a === 'share') navigator.clipboard?.writeText(location.href.split('#')[0] + '#' + v.id).then(() => toast('Link copied'), () => toast('Copy not allowed here'));
+  if (b.dataset.a === 'share') copyText(clipLink(v.id)).then(ok => toast(ok ? 'Clipcoin link copied' : 'Copy not allowed here'));
   if (b.dataset.a === 'trade') {
     cur = v;
     if (!pools.get(v.id)) return openLaunch(v);
@@ -482,14 +482,28 @@ $('addf').onsubmit = e => {
   close(); goTo(document.querySelector(`.clip[data-i="${i}"]`));
 };
 
+// A clip's own Clipcoin page: opens the site on that clip (shared links and the coin's website).
+const clipLink = id => `${location.origin}${location.pathname}?v=${id}`;
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch {}
+  const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0';
+  document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); return ok;
+}
+
 /* ---------- start ---------- */
 (async () => {
   if (!CONFIG) $('net').textContent = 'Trading not set up yet';
   videos = await loadTrending();
   try { await loadAll(); } catch (e) { console.error(e); $('net').textContent = 'Devnet unreachable'; }
   renderFeed();
-  const h = location.hash.slice(1), i = videos.findIndex(v => v.id === h);
-  if (i > 0) goTo(document.querySelector(`.clip[data-i="${i}"]`));
+  // shared link: ?v=<id> (or the older #<id>) opens on that clip, even if it isn't in today's feed
+  const h = new URLSearchParams(location.search).get('v') || location.hash.slice(1);
+  if (/^\d{6,}$/.test(h || '')) {
+    let i = videos.findIndex(v => v.id === h);
+    if (i < 0) { videos.unshift({ id: h, url: `https://www.tiktok.com/video/${h}`, author: '', caption: '', plays: 0, likes: 0, comments: 0, shares: 0, topComments: [] }); i = 0; }
+    unavailable.delete(h); topic = 'all'; renderFeed();
+    if (i > 0) goTo(document.querySelector(`.clip[data-i="${i}"]`));
+  }
   provider()?.connect?.({ onlyIfTrusted: true }).then(r => { wallet = provider(); walletPk = new PublicKey((r?.publicKey || wallet.publicKey).toString()); refreshWallet(); }).catch(() => {});
   setInterval(async () => { try { await loadAll(); videos.forEach((_, i) => paintTok(i)); } catch {} }, 20000);
 })();

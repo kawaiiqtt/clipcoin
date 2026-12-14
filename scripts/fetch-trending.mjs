@@ -8,25 +8,62 @@ const TOKEN = process.env.APIFY_TOKEN;
 export const TOPICS = {
   // weight = share of the feed. News, facts, memes, AI and crypto lead; funny, animals and Gen Z add variety.
   // strict: the caption itself must mention the topic (a hashtag alone isn't enough); avoid: words that disqualify.
-  news:    { label: 'News',        weight: 20, strict: true, tags: ['news', 'breakingnews', 'worldnews', 'newsupdate'],
+  news:    { label: 'News',        weight: 20, queries: ['breaking news today', 'world news explained', 'news update today'], strict: true, tags: ['news', 'breakingnews', 'worldnews', 'newsupdate'],
              words: ['news', 'breaking', 'update', 'report', 'announced', 'headline', 'government', 'election', 'outage', 'geopolitic', 'president',
                      'minister', 'court', 'war', 'ceasefire', 'economy', 'market', 'storm', 'earthquake', 'launch', 'nasa', 'today', 'just in'] },
-  facts:   { label: 'World facts', weight: 18, strict: true, avoid: ['teacher', 'school', 'homework', 'class', 'exam', 'my mom', 'my dad'], tags: ['didyouknow', 'facts', 'worldfacts', 'history', 'science'],
+  facts:   { label: 'World facts', weight: 18, queries: ['did you know facts', 'interesting facts about the world', 'history facts', 'space facts'], strict: true, avoid: ['teacher', 'school', 'homework', 'class', 'exam', 'my mom', 'my dad'], tags: ['didyouknow', 'facts', 'worldfacts', 'history', 'science'],
              words: ['did you know', 'didyouknow', 'fact', 'history', 'historical', 'science', 'space', 'geography', 'mystery', 'ancient', 'planet',
                      'ocean', 'world record', 'country', 'countries', 'universe', 'discovered', 'scientists', 'explained', 'why do', 'how does', 'largest', 'oldest'] },
-  memes:   { label: 'Memes',       weight: 18, tags: ['memes', 'meme', 'brainrot', 'memesdaily'],
+  memes:   { label: 'Memes',       weight: 18, queries: ['meme compilation', 'brainrot memes', 'funny memes 2026'], tags: ['memes', 'meme', 'brainrot', 'memesdaily'],
              words: ['meme', 'brainrot', 'skibidi', 'sigma', 'rizz', 'aura', 'npc'] },
-  ai:      { label: 'AI',          weight: 16, tags: ['ainews', 'artificialintelligence', 'chatgpt', 'aitools'],
+  ai:      { label: 'AI',          weight: 16, queries: ['ai news', 'new ai tool', 'chatgpt update'], tags: ['ainews', 'artificialintelligence', 'chatgpt', 'aitools'],
              words: [' ai ', '#ai', 'chatgpt', 'openai', 'claude', 'anthropic', 'gemini', 'artificial intelligence', 'llm', 'robot', 'agent'] },
-  crypto:  { label: 'Crypto',      weight: 16, tags: ['crypto', 'bitcoin', 'memecoin', 'cryptonews', 'solana'],
+  crypto:  { label: 'Crypto',      weight: 16, queries: ['crypto news today', 'bitcoin price', 'solana memecoin'], tags: ['crypto', 'bitcoin', 'memecoin', 'cryptonews', 'solana'],
              words: ['crypto', 'bitcoin', 'btc', 'solana', 'memecoin', 'ethereum', 'eth', 'web3', 'pump.fun', 'pumpfun', 'altcoin'] },
-  funny:   { label: 'Funny',       weight: 6,  tags: ['funny', 'comedy'],
+  funny:   { label: 'Funny',       weight: 6, queries: ['funny video', 'try not to laugh'],  tags: ['funny', 'comedy'],
              words: ['funny', 'comedy', 'lol', 'lmao', '😂', '🤣', 'prank', 'fail'] },
-  animals: { label: 'Animals',     weight: 6,  tags: ['cuteanimals', 'funnyanimals'],
+  animals: { label: 'Animals',     weight: 6, queries: ['cute animals', 'funny cats and dogs'],  tags: ['cuteanimals', 'funnyanimals'],
              words: ['cat', 'dog', 'puppy', 'kitten', 'animal', 'pet', 'capybara', 'hamster'] },
-  genz:    { label: 'Gen Z',       weight: 4,  tags: ['genz'],
+  genz:    { label: 'Gen Z',       weight: 4, queries: ['gen z humor'],  tags: ['genz'],
              words: ['genz', 'gen z', 'relatable', 'pov', 'slang', 'tiktok trend'] },
 };
+// Only English clips. TikTok's own language/region fields are used when the scraper returns them;
+// the caption text is checked either way (script, everyday English words, South Asian markers).
+const BLOCK_REGIONS = new Set(['IN', 'PK', 'BD', 'NP', 'LK']);
+const EN = new Set(('the a an and or but of to in on at for with from by is are was were be been it this that these those i you he she we they ' +
+  'my your his her our their me him them what when where who why how not no yes do does did have has had will would can could ' +
+  'just so if about all more most some any one new now up out get got go going like know see look make time day people world ' +
+  'about after before because first last best only even still really very much many never ever always every again here there ' +
+  'than then too also into over down back way think want need say said tell try use find give take come work life thing things').split(' '));
+const FOREIGN = new Set(('el la los las del que por para con una uno es muy pero como más mas esto esta este eso yo tu mi su ' +
+  'não nao com uma você voce isso aqui mais muito pra tá ta é sim também tambem ' +
+  'il di che non per sono della questo questa anche ancora perché perche ' +
+  'le les des est avec pour pas qui dans une sur ce cette mais très tres ' +
+  'der die das und ist nicht mit ich du sie ein eine auf für fur auch noch wie ' +
+  'si cu pe sa să nu este și mai ce un o la ' +
+  'yang dan ini itu aku kamu tidak ada dengan untuk sudah juga saja ' +
+  'ang mga ng sa na ko mo ako ikaw hindi naman lang talaga ' +
+  'hai hain nahi mein aur bhi kya kaise yeh woh tum hum iska zikr ho').split(' '));
+const SOUTH_ASIA = /\b(india|indian|pakistan|pakistani|bangladesh|karachi|lahore|islamabad|delhi|mumbai|kolkata|bangalore|hyderabad|chennai|punjab|bollywood|desi|hindi|urdu|tamil|telugu|bhai|bhaiya|yaar|kya|hai|hain|nahi|nahin|mein|aur|bhi|kaise|kyun|accha|bahut|sab|log|ji|modi|imran|rupees?|crore|lakh|arynews|geonews|aajtak|zeenews|ndtv|ipl)\b/i;
+// hashtag fragments: Indian/Pakistani celebrities, politicians, channels, and spellings common there
+const SOUTH_ASIA_TAG = /(bollywood|tollywood|aliabhatt|ranbir|shahrukh|salmankhan|deepika|katrina|kareena|kohli|dhoni|nawaz|sharif|mariyam|maryam|shabaz|shahbaz|imrankhan|rahulgandhi|challan|vairal|viralreels|reelsindia|instaindia|bhojpuri|punjabi|gujarati|marathi|telugu|aajtak|abpnews|indiatv|arynews|geonews|dunyanews|samaatv)|^(srk|virat|pti|pmln|bjp|ipl|cricket|desi|hindi|urdu|tamil|zee|ndtv|ary|geo)/;
+export function isEnglish(v) {
+  if (v.lang && !/^(en|un|und)$/i.test(v.lang)) return false;
+  if (v.region && BLOCK_REGIONS.has(String(v.region).toUpperCase())) return false;
+  const all = `${v.caption} ${(v.tags || []).join(' ')}`;
+  const tags = v.tags?.length ? v.tags : [...all.matchAll(/#([\p{L}\p{N}_]+)/gu)].map(m => m[1].toLowerCase());
+  if (SOUTH_ASIA.test(all.replace(/#/g, ' ')) || tags.some(t => SOUTH_ASIA.test(t) || SOUTH_ASIA_TAG.test(t))) return false;
+  const letters = all.match(/\p{L}/gu) || [], latin = all.match(/\p{Script=Latin}/gu) || [];
+  if (letters.length && latin.length < 0.85 * letters.length) return false;            // Arabic, Devanagari, Cyrillic…
+  const text = v.caption.replace(/#[\p{L}\p{N}_]+|@\S+|https?:\S+/gu, ' ');
+  if (/[ăâîșțşţãõçàèìòùêôñ¿¡ßäöü]/i.test(text)) return false;                          // Romanian, Portuguese, Spanish, Italian, German…
+  // everyday words of other languages (Spanish, Portuguese, Italian, French, German, Romanian, Indonesian, Tagalog, Hinglish)
+  const words = (text.toLowerCase().match(/[a-z']+/g) || []).filter(w => w.length > 1);
+  const foreign = words.filter(w => FOREIGN.has(w)).length, english = words.filter(w => EN.has(w)).length;
+  if (foreign >= 2 && foreign > english) return false;
+  return true;
+}
+
 // Personal-life content is left out of the feed.
 const PERSONAL = ['grwm', 'getreadywithme', 'dayinmylife', 'day in my life', 'ditl', 'vlog', 'storytime', 'story time', 'mylife',
   'relationship', 'boyfriend', 'girlfriend', 'husband', 'wife', 'pregnan', 'wedding', 'breakup', 'divorce', 'momlife', 'dadlife',
@@ -63,17 +100,18 @@ export function rank(vids, now = Date.now()) {
 }
 
 export function topicOf(v) {
-  const hit = Object.entries(TOPICS).find(([, t]) => t.tags.includes(v.searchTag));
+  const hit = Object.entries(TOPICS).find(([, t]) => t.tags.includes(v.searchTag) || (v.searchQuery && t.queries?.includes(v.searchQuery)));
   if (hit) return hit[0];
   const text = ` ${v.caption} ${(v.tags || []).map(t => '#' + t).join(' ')} `.toLowerCase();
   const scored = Object.entries(TOPICS).map(([k, t]) => [k, t.words.filter(w => text.includes(w)).length]).sort((a, b) => b[1] - a[1]);
   return scored[0][1] ? scored[0][0] : null;
 }
 // Strict topics need the caption to actually be about them, and none of their avoid-words.
+// Clips found by keyword search already matched on what they say or show, hashtags or not.
 export function fitsTopic(v, t) {
   const T = TOPICS[t], cap = ` ${v.caption} `.toLowerCase();
   if (T.avoid?.some(w => cap.includes(w))) return false;
-  return !T.strict || T.words.some(w => cap.includes(w));
+  return !T.strict || !!v.searchQuery || T.words.some(w => cap.includes(w));
 }
 export function isPersonal(v) {
   const text = ` ${v.caption} ${(v.tags || []).join(' ')} `.toLowerCase();
@@ -83,7 +121,7 @@ export function isPersonal(v) {
 export function curate(vids) {
   const byTopic = {};
   for (const v of vids) {
-    if (isPersonal(v) || v.plays < MIN_PLAYS) continue;
+    if (isPersonal(v) || !isEnglish(v) || v.plays < MIN_PLAYS) continue;
     const t = topicOf(v); if (!t || !fitsTopic(v, t)) continue;
     v.topic = t; (byTopic[t] ||= []).push(v);
   }
@@ -102,13 +140,21 @@ export function curate(vids) {
     const k = keys.filter(k => used[k] < picks[k].length).sort((a, b) => used[a] / picks[a].length - used[b] / picks[b].length)[0];
     if (!k) break; out.push(picks[k][used[k]++]);
   }
-  out.forEach(v => { delete v.tags; delete v.searchTag; });
+  out.forEach(v => { delete v.tags; delete v.searchTag; delete v.searchQuery; delete v.lang; delete v.region; });
   return out;
 }
 
+const PER_QUERY = Number(process.env.RESULTS_PER_QUERY || 12);
 async function fromApify() {
-  const items = await apify('clockworks~tiktok-scraper', {
-    hashtags: Object.values(TOPICS).flatMap(t => t.tags), resultsPerPage: PER_TAG, shouldDownloadVideos: false, shouldDownloadCovers: false });
+  const base = { shouldDownloadVideos: false, shouldDownloadCovers: false };
+  // two searches: by hashtag, and by keywords (finds clips that use no hashtags at all)
+  const [byTag, byQuery] = await Promise.all([
+    apify('clockworks~tiktok-scraper', { ...base, hashtags: Object.values(TOPICS).flatMap(t => t.tags), resultsPerPage: PER_TAG }),
+    apify('clockworks~tiktok-scraper', { ...base, searchQueries: Object.values(TOPICS).flatMap(t => t.queries || []), searchSection: '/video', resultsPerPage: PER_QUERY })
+      .catch(e => { console.warn('keyword search skipped:', e.message); return []; }),
+  ]);
+  console.log(`hashtag results: ${byTag.length}, keyword results: ${byQuery.length}`);
+  const items = [...byQuery, ...byTag];
   const seen = new Set();
   const vids = items.map(v => ({
     id: String(v.id || idOf(v.webVideoUrl) || ''),
@@ -119,7 +165,9 @@ async function fromApify() {
     music: v.musicMeta?.musicName || '',
     plays: v.playCount || 0, likes: v.diggCount || 0, comments: v.commentCount || 0, shares: v.shareCount || 0,
     created: v.createTimeISO || null, tags: (v.hashtags || []).map(h => (h.name || h).toString().toLowerCase()),
-    searchTag: (v.searchHashtag?.name || v.input || '').toString().replace('#', '').toLowerCase(), topComments: [] }))
+    searchTag: (v.searchHashtag?.name || (v.searchQuery ? '' : v.input) || '').toString().replace('#', '').toLowerCase(),
+    searchQuery: v.searchQuery ? String(v.searchQuery).toLowerCase() : '',
+    lang: v.textLanguage || '', region: v.locationCreated || v.authorMeta?.region || '', topComments: [] }))
     .filter(v => v.id && !seen.has(v.id) && seen.add(v.id));
   const picked = curate(vids);
   vids.length = 0; vids.push(...picked);
