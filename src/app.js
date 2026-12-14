@@ -1,0 +1,304 @@
+import { Connection, Keypair, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js';
+import BN from 'bn.js';
+import {
+  DynamicBondingCurveClient, getPriceFromSqrtPrice, getCurrentPoint, ActivationType, METAPLEX_PROGRAM_ID,
+} from '@meteora-ag/dynamic-bonding-curve-sdk';
+import CFG from './config.json';
+
+const RPC = 'https://api.devnet.solana.com';
+const conn = new Connection(RPC, 'confirmed');
+const dbc = new DynamicBondingCurveClient(conn, 'confirmed');
+const CONFIG = CFG.config ? new PublicKey(CFG.config) : null;
+const SUPPLY = 1e9, BASE_DEC = 6;
+const NAME_PREFIX = 'Clip ';
+const EXPLORER = s => `https://explorer.solana.com/tx/${s}?cluster=devnet`;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => '&#' + m.charCodeAt(0) + ';');
+const num = n => n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(Math.round(n || 0));
+const sol = n => n >= 100 ? n.toFixed(0) : n >= 1 ? n.toFixed(2) : n.toFixed(4);
+const idOf = u => (String(u).match(/\/video\/(\d{8,})/) || [])[1];
+
+let videos = [];          // feed items
+const pools = new Map();  // videoId -> { address, account, baseMint, price, mcap, progress }
+let poolConfig = null;
+let wallet = null, walletPk = null, walletSol = 0;
+let cur = null, side = 'b', holding = 0;
+
+/* ---------- toast ---------- */
+function toast(msg, link) {
+  const t = $('toast');
+  t.innerHTML = esc(msg) + (link ? ` <a href="${esc(link)}" target="_blank" rel="noopener">View</a>` : '');
+  t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 6000);
+}
+
+/* ---------- data ---------- */
+async function loadTrending() {
+  try {
+    const r = await fetch('data/trending.json', { cache: 'no-store' });
+    const d = await r.json();
+    if (d.updated) $('upd').textContent = 'updated ' + new Date(d.updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return d.videos || [];
+  } catch { return []; }
+}
+
+function metadataPda(mint) {
+  return PublicKey.findProgramAddressSync(
+    [Buffer.from('metadata'), METAPLEX_PROGRAM_ID.toBuffer(), mint.toBuffer()], METAPLEX_PROGRAM_ID)[0];
+}
+function readStr(buf, o) { const n = buf.readUInt32LE(o); return [buf.slice(o + 4, o + 4 + n).toString('utf8').replace(/\0/g, '').trim(), o + 4 + n]; }
+function parseMeta(data) { // Metaplex metadata: key(1) updateAuthority(32) mint(32) name symbol uri
+  let o = 65, name, symbol, uri;
+  [name, o] = readStr(data, o); [symbol, o] = readStr(data, o); [uri] = readStr(data, o);
+  return { name, symbol, uri };
+}
+
+async function loadPools() {
+  if (!CONFIG) return;
+  if (!poolConfig) poolConfig = await dbc.state.getPoolConfig(CONFIG);
+  const list = await dbc.state.getPoolsByConfig(CONFIG);
+  const metas = [];
+  for (let i = 0; i < list.length; i += 100)
+    metas.push(...await conn.getMultipleAccountsInfo(list.slice(i, i + 100).map(p => metadataPda(p.account.baseMint))));
+  list.forEach((p, i) => {
+    if (!metas[i]) return;
+    const m = parseMeta(metas[i].data);
+    const vid = m.name.startsWith(NAME_PREFIX) ? m.name.slice(NAME_PREFIX.length).trim() : idOf(m.uri);
+    if (!vid) return;
+    const price = Number(getPriceFromSqrtPrice(p.account.sqrtPrice, BASE_DEC, 9));
+    const raised = Number(p.account.quoteReserve) / LAMPORTS_PER_SOL;
+    const target = Number(poolConfig.migrationQuoteThreshold) / LAMPORTS_PER_SOL;
+    const prev = pools.get(vid);
+    // if two pools exist for one clip, keep the one with more SOL in it
+    if (prev && prev.address.toBase58() !== p.publicKey.toBase58() && prev.raised > raised) return;
+    pools.set(vid, { address: p.publicKey, account: p.account, baseMint: p.account.baseMint, symbol: m.symbol, uri: m.uri,
+      price, mcap: price * SUPPLY, raised, progress: Math.min(1, raised / target), migrated: !!p.account.isMigrated });
+    if (!videos.some(v => v.id === vid)) {
+      const a = (m.uri.match(/@([^/]+)/) || [])[1] || '';
+      videos.push({ id: vid, url: m.uri, author: a, caption: '', plays: 0, likes: 0, comments: 0, shares: 0, topComments: [], onchainOnly: true });
+    }
+  });
+}
+
+/* ---------- feed ---------- */
+const heart = '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.6 4.5c2.1 0 3.5 1.2 4.4 2.6h2c.9-1.4 2.3-2.6 4.4-2.6 3.6 0 5.7 3.8 4.2 7.2C19.5 16.4 12 21 12 21z"/></svg>';
+const bub = '<svg viewBox="0 0 24 24"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.4 1.2 4.6 3.1 6.1L4 21l4.2-1.9c1.2.4 2.5.6 3.8.6 5.5 0 10-3.8 10-8.5S17.5 3 12 3z"/></svg>';
+const shr = '<svg viewBox="0 0 24 24"><path d="M14 4v4C7 9 4 13 3 19c2.5-3.5 6-5 11-5v4l7-7-7-7z"/></svg>';
+
+function renderFeed() {
+  const feed = $('feed');
+  if (!videos.length) {
+    feed.innerHTML = `<section class="empty"><h2>No clips yet</h2><p>The trending list fills in automatically every 30 minutes once the refresh job has a data source. You can launch any TikTok right now: paste its link with <b>Add clip</b> above.</p></section>`;
+    return;
+  }
+  feed.innerHTML = videos.map((v, i) => `<article class="clip" data-i="${i}">
+    <div class="player" data-id="${esc(v.id)}">${v.cover ? `<img src="${esc(v.cover)}" alt="" referrerpolicy="no-referrer">` : ''}</div>
+    <div class="rail">
+      <a class="rb" href="${esc(v.url || `https://www.tiktok.com/video/${v.id}`)}" target="_blank" rel="noopener" aria-label="Open on TikTok">${heart}<span>${v.likes ? num(v.likes) : 'TikTok'}</span></a>
+      <button class="rb" data-a="cm" aria-label="Comments">${bub}<span>${v.comments ? num(v.comments) : '—'}</span></button>
+      <button class="rb" data-a="share" aria-label="Copy link">${shr}<span>${v.shares ? num(v.shares) : 'Share'}</span></button>
+    </div>
+    <div class="meta"><b>@${esc(v.author || 'tiktok')}</b>${v.caption ? `<p>${esc(v.caption.slice(0, 140))}</p>` : ''}${v.plays ? `<div class="snd">${num(v.plays)} views</div>` : ''}</div>
+    <div class="tok"><div class="t"></div><button class="cta" data-a="trade"></button></div>
+  </article>`).join('');
+  videos.forEach((v, i) => paintTok(i));
+  observe();
+}
+
+function paintTok(i) {
+  const v = videos[i], el = document.querySelector(`.clip[data-i="${i}"] .tok`); if (!el) return;
+  const p = pools.get(v.id), t = el.querySelector('.t'), b = el.querySelector('.cta');
+  if (!p) {
+    t.innerHTML = `<strong>Not launched</strong>First buy creates this clip's token on devnet`;
+    b.textContent = 'Launch'; b.className = 'cta new';
+  } else {
+    t.innerHTML = `<strong>$${esc(p.symbol)} · ${sol(p.mcap)} SOL mcap</strong><span class="bar"><i style="width:${(p.progress * 100).toFixed(1)}%"></i></span>${(p.progress * 100).toFixed(1)}% of curve filled`;
+    b.textContent = 'Trade'; b.className = 'cta';
+  }
+}
+
+// Only the clip on screen gets a live TikTok player; others are torn down to save memory.
+let io;
+function observe() {
+  io?.disconnect();
+  io = new IntersectionObserver(es => es.forEach(e => {
+    const pl = e.target.querySelector('.player'), id = pl.dataset.id;
+    if (e.isIntersecting && e.intersectionRatio > 0.6) {
+      if (!pl.querySelector('iframe')) pl.insertAdjacentHTML('beforeend',
+        `<iframe src="https://www.tiktok.com/player/v1/${encodeURIComponent(id)}?autoplay=1&loop=1&music_info=1&description=0&rel=0&native_context_menu=0&closed_caption=0" allow="autoplay; fullscreen; encrypted-media" allowfullscreen title="TikTok video"></iframe>`);
+    } else pl.querySelector('iframe')?.remove();
+  }), { threshold: [0, 0.6] });
+  document.querySelectorAll('.clip').forEach(c => io.observe(c));
+}
+
+/* ---------- wallet ---------- */
+function provider() { return window.phantom?.solana || window.solflare || window.backpack || window.solana || null; }
+async function connect() {
+  const p = provider();
+  if (!p) { toast('No Solana wallet found. Install Phantom, or open this page in the Phantom app.'); window.open('https://phantom.app/', '_blank'); return false; }
+  try {
+    const r = await p.connect(); wallet = p; walletPk = new PublicKey((r?.publicKey || p.publicKey).toString());
+    await refreshWallet(); return true;
+  } catch { toast('Wallet connection cancelled'); return false; }
+}
+async function refreshWallet() {
+  if (!walletPk) { $('wal').textContent = 'Connect wallet'; return; }
+  walletSol = (await conn.getBalance(walletPk)) / LAMPORTS_PER_SOL;
+  $('wal').textContent = `${walletPk.toBase58().slice(0, 4)}… · ${walletSol.toFixed(2)} SOL`;
+}
+async function sendTx(tx, extraSigners = []) {
+  tx.feePayer = walletPk;
+  const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash('confirmed');
+  tx.recentBlockhash = blockhash;
+  if (extraSigners.length) tx.partialSign(...extraSigners);
+  const signed = await wallet.signTransaction(tx);
+  const sig = await conn.sendRawTransaction(signed.serialize(), { skipPreflight: false });
+  await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
+  return sig;
+}
+
+/* ---------- trade sheet ---------- */
+const trade = $('trade'), cmts = $('cmts'), scrim = $('scrim'), addSheet = $('add');
+function open(s) { s.classList.add('on'); scrim.classList.add('on'); }
+function close() { [trade, cmts, addSheet].forEach(s => s.classList.remove('on')); scrim.classList.remove('on'); cur = null; }
+
+async function loadHolding() {
+  holding = 0; const p = cur && pools.get(cur.id);
+  if (!walletPk || !p) return;
+  const r = await conn.getParsedTokenAccountsByOwner(walletPk, { mint: p.baseMint });
+  holding = r.value.reduce((s, a) => s + Number(a.account.data.parsed.info.tokenAmount.uiAmount || 0), 0);
+}
+
+async function paintTrade() {
+  const v = cur, p = pools.get(v.id);
+  $('tt').textContent = p ? `$${p.symbol} · @${v.author}` : `Launch @${v.author}'s clip`;
+  $('st').innerHTML = [
+    ['Market cap', p ? sol(p.mcap) + ' SOL' : '—'],
+    ['Curve filled', p ? (p.progress * 100).toFixed(1) + '%' : '0%'],
+    ['You hold', walletPk ? num(holding) : '—']].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('');
+  $('tb').classList.toggle('on', side === 'b'); $('ts').classList.toggle('on', side === 's');
+  $('ts').disabled = !p;
+  $('al').textContent = side === 'b' ? 'Amount in SOL' : 'Amount in tokens';
+  $('pre').innerHTML = (side === 'b' ? ['0.05', '0.1', '0.5', '1'] : ['25%', '50%', '100%'])
+    .map(x => `<button data-p="${x}">${side === 'b' ? x + ' SOL' : x}</button>`).join('');
+  $('go').className = 'go ' + side;
+  $('go').textContent = !walletPk ? 'Connect wallet' : side === 'b' ? (p ? 'Buy' : 'Buy and launch') : 'Sell';
+  $('pl').innerHTML = p ? `Pool <a href="https://explorer.solana.com/address/${p.address.toBase58()}?cluster=devnet" target="_blank" rel="noopener">${p.address.toBase58().slice(0, 6)}…</a> · mint <a href="https://explorer.solana.com/address/${p.baseMint.toBase58()}?cluster=devnet" target="_blank" rel="noopener">${p.baseMint.toBase58().slice(0, 6)}…</a>` : '';
+  quote();
+  loadTrades(p);
+}
+
+async function loadTrades(p) {
+  const box = $('trades'); box.innerHTML = '';
+  if (!p) return;
+  try {
+    const sigs = await conn.getSignaturesForAddress(p.address, { limit: 8 });
+    if (cur && pools.get(cur.id) === p)
+      box.innerHTML = '<h3>Recent activity</h3>' + sigs.map(s => `<div><span>${s.blockTime ? new Date(s.blockTime * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}</span><span class="${s.err ? 'down' : 'up'}">${s.err ? 'failed' : 'confirmed'}</span><a href="${EXPLORER(s.signature)}" target="_blank" rel="noopener">${s.signature.slice(0, 8)}…</a></div>`).join('');
+  } catch {}
+}
+
+let qTimer;
+function quote() {
+  clearTimeout(qTimer);
+  qTimer = setTimeout(async () => {
+    const v = parseFloat($('amt').value) || 0, p = pools.get(cur?.id), q = $('quote'), go = $('go');
+    go.disabled = !!walletPk && !(v > 0);
+    if (!v) { q.textContent = ''; return; }
+    if (side === 'b' && walletPk && v > walletSol) { q.textContent = 'Not enough devnet SOL'; go.disabled = true; return; }
+    if (side === 's' && v > holding) { q.textContent = 'You do not hold that many'; go.disabled = true; return; }
+    if (!p) { q.textContent = `Creates the token, then buys ${v} SOL of it. Your wallet asks you to approve once.`; return; }
+    try {
+      const r = await getQuote(p, v);
+      const out = side === 'b' ? Number(r.outputAmount) / 10 ** BASE_DEC : Number(r.outputAmount) / LAMPORTS_PER_SOL;
+      q.textContent = side === 'b' ? `≈ ${num(out)} tokens (${(out / SUPPLY * 100).toFixed(2)}% of supply), 1% slippage limit`
+        : `≈ ${sol(out)} SOL, 1% slippage limit`;
+    } catch (e) { q.textContent = 'Quote unavailable: ' + e.message; }
+  }, 200);
+}
+async function getQuote(p, v) {
+  const fresh = await dbc.state.getPool(p.address);
+  const amountIn = side === 'b' ? new BN(Math.round(v * LAMPORTS_PER_SOL)) : new BN(Math.round(v * 10 ** BASE_DEC));
+  const currentPoint = await getCurrentPoint(conn, poolConfig.activationType ?? ActivationType.Slot);
+  const r = dbc.pool.swapQuote({ virtualPool: fresh, config: poolConfig, swapBaseForQuote: side === 's', amountIn,
+    slippageBps: 100, hasReferral: false, currentPoint });
+  return { ...r, amountIn };
+}
+
+async function execute() {
+  if (!walletPk) { if (await connect()) paintTrade(); return; }
+  const v = parseFloat($('amt').value) || 0; if (!v) return;
+  const p = pools.get(cur.id), go = $('go');
+  go.disabled = true; const label = go.textContent; go.textContent = 'Approve in wallet…';
+  try {
+    let sig;
+    if (!p) {
+      const mint = Keypair.generate();
+      const symbol = (cur.author || 'CLIP').replace(/[^a-z0-9]/gi, '').slice(0, 10).toUpperCase() || 'CLIP';
+      const tx = await dbc.creator.createPoolWithFirstBuy({
+        createPoolParam: { name: NAME_PREFIX + cur.id, symbol, uri: `https://www.tiktok.com/@${cur.author || 'tiktok'}/video/${cur.id}`,
+          payer: walletPk, poolCreator: walletPk, config: CONFIG, baseMint: mint.publicKey },
+        firstBuyParam: { buyer: walletPk, buyAmount: new BN(Math.round(v * LAMPORTS_PER_SOL)), minimumAmountOut: new BN(1), referralTokenAccount: null },
+      });
+      sig = await sendTx(tx, [mint]);
+      toast(`$${symbol} launched on devnet`, EXPLORER(sig));
+    } else {
+      const q = await getQuote(p, v);
+      const tx = await dbc.pool.swap({ owner: walletPk, pool: p.address, amountIn: q.amountIn,
+        minimumAmountOut: q.minimumAmountOut, swapBaseForQuote: side === 's', referralTokenAccount: null });
+      sig = await sendTx(tx);
+      toast(side === 'b' ? 'Buy confirmed' : 'Sell confirmed', EXPLORER(sig));
+    }
+    await loadPools(); await refreshWallet(); await loadHolding();
+    const i = videos.indexOf(cur); if (i >= 0) paintTok(i);
+    paintTrade();
+  } catch (e) {
+    console.error(e);
+    const m = String(e?.message || e);
+    toast(/insufficient|0x1\b/i.test(m) ? 'Not enough devnet SOL. Get some at faucet.solana.com' : /reject|cancel|denied/i.test(m) ? 'Cancelled in wallet' : 'Transaction failed: ' + m.slice(0, 120));
+  } finally { go.disabled = false; go.textContent = label; }
+}
+
+/* ---------- events ---------- */
+$('feed').addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const v = videos[b.closest('.clip').dataset.i];
+  if (b.dataset.a === 'cm') {
+    $('ct').textContent = v.comments ? `${num(v.comments)} comments` : 'Comments';
+    $('cml').innerHTML = (v.topComments?.length ? v.topComments.map(m => `<div><b>${esc(m.u)}</b>${esc(m.t)}<br><small>♥ ${num(m.l)}</small></div>`).join('')
+      : '<p class="muted">Top comments appear here after the next trending refresh.</p>')
+      + `<p><a href="${esc(v.url || `https://www.tiktok.com/video/${v.id}`)}" target="_blank" rel="noopener">Read all comments on TikTok</a></p>`;
+    open(cmts);
+  }
+  if (b.dataset.a === 'share') navigator.clipboard?.writeText(location.href.split('#')[0] + '#' + v.id).then(() => toast('Link copied'), () => toast('Copy not allowed here'));
+  if (b.dataset.a === 'trade') { cur = v; side = 'b'; $('amt').value = '0.1'; open(trade); await loadHolding(); paintTrade(); }
+});
+$('scrim').onclick = close; document.querySelectorAll('[data-close]').forEach(b => (b.onclick = close));
+addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+$('amt').oninput = quote;
+$('tb').onclick = () => { side = 'b'; $('amt').value = '0.1'; paintTrade(); };
+$('ts').onclick = () => { side = 's'; $('amt').value = holding ? String(Math.floor(holding / 2)) : ''; paintTrade(); };
+$('pre').onclick = e => { const x = e.target.dataset.p; if (!x) return; $('amt').value = x.endsWith('%') ? String(Math.floor(holding * parseInt(x) / 100)) : x; quote(); };
+$('go').onclick = execute;
+$('wal').onclick = async () => { if (!walletPk) await connect(); else { await refreshWallet(); toast('Need devnet SOL? Use faucet.solana.com', 'https://faucet.solana.com'); } };
+$('addbtn').onclick = () => { $('link').value = ''; $('lerr').textContent = ''; open(addSheet); $('link').focus(); };
+$('addf').onsubmit = e => {
+  e.preventDefault();
+  const u = $('link').value.trim(), id = idOf(u);
+  if (!id) { $('lerr').textContent = 'Paste the full video link, like tiktok.com/@name/video/123… (open short vm.tiktok links in a browser first to get it)'; return; }
+  let i = videos.findIndex(v => v.id === id);
+  if (i < 0) { videos.unshift({ id, url: u, author: (u.match(/@([^/?]+)/) || [])[1] || '', caption: '', plays: 0, likes: 0, comments: 0, shares: 0, topComments: [] }); renderFeed(); i = 0; }
+  close(); document.querySelector(`.clip[data-i="${i}"]`)?.scrollIntoView();
+};
+
+/* ---------- start ---------- */
+(async () => {
+  if (!CONFIG) $('net').textContent = 'Trading not set up yet';
+  videos = await loadTrending();
+  try { await loadPools(); } catch (e) { console.error(e); $('net').textContent = 'Devnet unreachable'; }
+  renderFeed();
+  const h = location.hash.slice(1), i = videos.findIndex(v => v.id === h);
+  if (i > 0) document.querySelector(`.clip[data-i="${i}"]`)?.scrollIntoView();
+  provider()?.connect?.({ onlyIfTrusted: true }).then(r => { wallet = provider(); walletPk = new PublicKey((r?.publicKey || wallet.publicKey).toString()); refreshWallet(); }).catch(() => {});
+  setInterval(async () => { try { await loadPools(); videos.forEach((_, i) => paintTok(i)); } catch {} }, 15000);
+})();

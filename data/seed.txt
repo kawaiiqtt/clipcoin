@@ -1,0 +1,2 @@
+# Used only when no APIFY_TOKEN secret is set.
+# One full TikTok video link per line, like https://www.tiktok.com/@user/video/1234567890123456789
