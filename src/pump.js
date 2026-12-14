@@ -78,7 +78,7 @@ export async function launchPump({ conn, rpc, wallet, walletPk, video, form, ima
   const irys = await irysFor(wallet, walletPk, rpc);
   const imgBytes = Buffer.from(await image.arrayBuffer());
   const draft = JSON.stringify({ name: form.name, symbol: form.symbol, description: form.description, image: `${IRYS}/${'x'.repeat(44)}`,
-    showName: true, createdOn: 'Clipcoin', twitter: form.twitter, telegram: form.telegram, website: form.website, video: video.url });
+    showName: true, createdOn: 'Clipcoin', twitter: form.twitter || undefined, telegram: form.telegram || undefined, website: video.url, video: video.url });
   const need = (await irys.getPrice(imgBytes.length)).plus(await irys.getPrice(Buffer.byteLength(draft) + 64));
   const have = await irys.getBalance();
   if (have.lt(need)) { onStep('Approve storage payment (about 0.0001 devnet SOL)…'); await irys.fund(need.minus(have).multipliedBy(1.5).integerValue()); }

@@ -4,6 +4,7 @@ import {
   DynamicBondingCurveClient, getPriceFromSqrtPrice, getCurrentPoint, ActivationType, METAPLEX_PROGRAM_ID,
 } from '@meteora-ag/dynamic-bonding-curve-sdk';
 import CFG from './config.json';
+import { suggest } from './ticker.js';
 import { initPump, loadPumpCoins, launchPump, pumpQuote, pumpTradeTx, defaultImage } from './pump.js';
 
 const RPC = 'https://api.devnet.solana.com';
@@ -104,6 +105,10 @@ const heart = '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 
 const bub = '<svg viewBox="0 0 24 24"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.4 1.2 4.6 3.1 6.1L4 21l4.2-1.9c1.2.4 2.5.6 3.8.6 5.5 0 10-3.8 10-8.5S17.5 3 12 3z"/></svg>';
 const shr = '<svg viewBox="0 0 24 24"><path d="M14 4v4C7 9 4 13 3 19c2.5-3.5 6-5 11-5v4l7-7-7-7z"/></svg>';
 
+function goTo(el, smooth) {
+  if (!el) return;
+  const feed = $('feed'); feed.scrollTo({ top: el.offsetTop - feed.offsetTop, behavior: smooth ? 'smooth' : 'auto' });
+}
 function renderTopics() {
   const have = new Set(videos.map(v => v.topic));
   $('topics').innerHTML = TOPICS.filter(([k]) => k === 'all' || have.has(k))
@@ -179,9 +184,9 @@ function markUnavailable(frame, why, remember = false) {
   clip.dataset.gone = '1';
   if (remember) { unavailable.add(id); try { localStorage.setItem(UNAVAIL_KEY, JSON.stringify([...unavailable].slice(-500))); } catch {} }
   if (frame === active) {
-    toast(why === 'skipped by viewer' ? 'Clip hidden' : "This clip can't play outside TikTok, skipping");
+    if (why === 'skipped by viewer') toast('Clip hidden');
     const next = clip.nextElementSibling;
-    setTimeout(() => { next?.scrollIntoView({ behavior: 'smooth' }); setTimeout(() => clip.remove(), 900); }, 1200);
+    setTimeout(() => { goTo(next, true); setTimeout(() => clip.remove(), 900); }, 1200);
   } else clip.remove();
   if (new URLSearchParams(location.search).has('debug')) console.log('unavailable', id, why);
 }
@@ -381,24 +386,18 @@ async function execute() {
 
 /* ---------- launch sheet (pump.fun style) ---------- */
 let launchImage = null, launchVideo = null;
-function suggestName(v) {
-  const words = (v.caption || '').replace(/#\S+|@\S+|https?:\S+/g, ' ').replace(/[^\p{L}\p{N}' ]/gu, ' ').split(/\s+/).filter(Boolean);
-  return words.slice(0, 5).join(' ').slice(0, 32) || 'Clip coin';
-}
-function suggestTicker(name) {
-  const w = name.split(/\s+/).filter(x => /^[\p{L}\p{N}]/u.test(x));
-  const t = (w.length > 1 ? w.map(x => x[0]).join('') : (w[0] || 'CLIP')).replace(/[^a-z0-9]/gi, '').toUpperCase();
-  return (t.length < 3 ? (w.join('') || 'CLIP') : t).replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 10);
-}
 async function setLaunchImage(blob) {
   launchImage = blob;
   const u = URL.createObjectURL(blob); $('limg').style.backgroundImage = `url("${u}")`; $('limg').classList.add('has');
 }
 async function openLaunch(v) {
   launchVideo = v;
-  const name = suggestName(v);
-  $('lname').value = name; $('lsym').value = suggestTicker(name); $('ldesc').value = (v.caption || '').replace(/#\S+/g, '').trim().slice(0, 300);
-  $('lx').value = ''; $('ltg').value = ''; $('lweb').value = ''; $('lbuy').value = '0.05'; $('lfile').value = '';
+  const sg = suggest(v.caption || '', v.author || '');
+  const name = sg.name;
+  $('lname').value = name; $('lsym').value = sg.tickers[0]; delete $('lsym').dataset.edited;
+  $('lsugg').innerHTML = sg.tickers.map(t => `<button type="button" data-tk="${esc(t)}">$${esc(t)}</button>`).join('');
+  $('lweb').value = v.url || `https://www.tiktok.com/video/${v.id}`; $('ldesc').value = (v.caption || '').replace(/#\S+/g, '').trim().slice(0, 300);
+  $('lx').value = ''; $('ltg').value = ''; $('lbuy').value = '0.05'; $('lfile').value = '';
   $('lvid').textContent = v.author ? `From @${v.author}'s TikTok` : 'From this TikTok';
   $('lstep').textContent = ''; $('lgo').disabled = false; $('lgo').textContent = walletPk ? 'Launch coin' : 'Connect wallet';
   await setLaunchImage(await defaultImage(name, v.author));
@@ -410,13 +409,15 @@ $('lfile').onchange = async () => {
   if (f.size > 4 * 1024 * 1024) return toast('Image must be under 4 MB');
   setLaunchImage(f);
 };
-$('lname').oninput = () => { if (!$('lsym').dataset.edited) $('lsym').value = suggestTicker($('lname').value); };
+$('lsugg').onclick = e => { const t = e.target.closest('[data-tk]')?.dataset.tk; if (t) { $('lsym').value = t; $('lsym').dataset.edited = '1'; } };
 $('lsym').oninput = () => { $('lsym').dataset.edited = '1'; $('lsym').value = $('lsym').value.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 10); };
 $('lform').onsubmit = async e => {
   e.preventDefault();
   if (!walletPk) { if (await connect()) $('lgo').textContent = 'Launch coin'; return; }
   const form = { name: $('lname').value.trim(), symbol: $('lsym').value.trim(), description: $('ldesc').value.trim(),
-    twitter: $('lx').value.trim(), telegram: $('ltg').value.trim(), website: $('lweb').value.trim(), buy: parseFloat($('lbuy').value) || 0 };
+    twitter: $('lx').value.trim(), telegram: $('ltg').value.trim(),
+    // the website is always the clip and can't be changed
+    website: launchVideo.url || `https://www.tiktok.com/video/${launchVideo.id}`, buy: parseFloat($('lbuy').value) || 0 };
   if (!form.name || !form.symbol) return toast('Add a name and ticker');
   if (form.buy <= 0) return toast('Set a first buy above 0 SOL');
   if (form.buy + 0.03 > walletSol) return toast('Not enough devnet SOL. Get some at faucet.solana.com');
@@ -450,7 +451,7 @@ $('feed').addEventListener('click', async e => {
   if (b.dataset.a === 'skip') {
     const clip = b.closest('.clip'), f = clip.querySelector('iframe');
     if (f) { active = f; markUnavailable(f, 'skipped by viewer', true); }
-    else { clip.nextElementSibling?.scrollIntoView({ behavior: 'smooth' }); unavailable.add(v.id); try { localStorage.setItem(UNAVAIL_KEY, JSON.stringify([...unavailable])); } catch {} setTimeout(() => clip.remove(), 900); }
+    else { goTo(clip.nextElementSibling, true); unavailable.add(v.id); try { localStorage.setItem(UNAVAIL_KEY, JSON.stringify([...unavailable])); } catch {} setTimeout(() => clip.remove(), 900); }
     return;
   }
   if (b.dataset.a === 'share') navigator.clipboard?.writeText(location.href.split('#')[0] + '#' + v.id).then(() => toast('Link copied'), () => toast('Copy not allowed here'));
@@ -469,7 +470,7 @@ $('ts').onclick = () => { side = 's'; $('amt').value = holding ? String(Math.flo
 $('pre').onclick = e => { const x = e.target.dataset.p; if (!x) return; $('amt').value = x.endsWith('%') ? String(Math.floor(holding * parseInt(x) / 100)) : x; quote(); };
 $('go').onclick = execute;
 $('wal').onclick = async () => { if (!walletPk) await connect(); else { await refreshWallet(); toast('Need devnet SOL? Use faucet.solana.com', 'https://faucet.solana.com'); } };
-$('addbtn').onclick = () => { $('link').value = ''; $('lerr').textContent = ''; open(addSheet); $('link').focus(); };
+$('addbtn').onclick = () => { $('link').value = ''; $('lerr').textContent = ''; open(addSheet); setTimeout(() => $('link').focus({ preventScroll: true }), 260); };
 $('addf').onsubmit = e => {
   e.preventDefault();
   const u = $('link').value.trim(), id = idOf(u);
@@ -478,7 +479,7 @@ $('addf').onsubmit = e => {
   topic = 'all';
   if (i < 0) { videos.unshift({ id, url: u, author: (u.match(/@([^/?]+)/) || [])[1] || '', caption: '', plays: 0, likes: 0, comments: 0, shares: 0, topComments: [] }); i = 0; }
   renderFeed();
-  close(); document.querySelector(`.clip[data-i="${i}"]`)?.scrollIntoView();
+  close(); goTo(document.querySelector(`.clip[data-i="${i}"]`));
 };
 
 /* ---------- start ---------- */
@@ -488,7 +489,7 @@ $('addf').onsubmit = e => {
   try { await loadAll(); } catch (e) { console.error(e); $('net').textContent = 'Devnet unreachable'; }
   renderFeed();
   const h = location.hash.slice(1), i = videos.findIndex(v => v.id === h);
-  if (i > 0) document.querySelector(`.clip[data-i="${i}"]`)?.scrollIntoView();
+  if (i > 0) goTo(document.querySelector(`.clip[data-i="${i}"]`));
   provider()?.connect?.({ onlyIfTrusted: true }).then(r => { wallet = provider(); walletPk = new PublicKey((r?.publicKey || wallet.publicKey).toString()); refreshWallet(); }).catch(() => {});
   setInterval(async () => { try { await loadAll(); videos.forEach((_, i) => paintTok(i)); } catch {} }, 20000);
 })();

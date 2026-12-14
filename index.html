@@ -15,7 +15,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-s
 a{color:var(--acc)}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-#app{position:relative;width:100%;max-width:460px;height:100%;display:flex;flex-direction:column;background:#000}
+#app{overflow:clip;position:relative;width:100%;max-width:460px;height:100%;display:flex;flex-direction:column;background:#000}
 header{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:8px;padding:12px 12px 24px 16px;background:linear-gradient(#000d,#0000);pointer-events:none}
 header>*{pointer-events:auto}
 header h1{font:700 20px/1.05 'Space Grotesk',sans-serif;margin:0;flex:1}
@@ -48,8 +48,8 @@ header small{display:block;font:400 13px Inter;color:var(--dim);margin-top:2px}
 .cta.new{background:var(--acc);color:#001a19}
 .empty{height:100%;display:grid;place-content:center;padding:24px;text-align:center;color:var(--dim)}
 .empty h2{font:700 28px/1.1 'Space Grotesk';color:var(--ink);margin:0 0 8px}
-.sheet{position:absolute;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-radius:20px 20px 0 0;padding:16px;max-height:82%;overflow:auto;transform:translateY(105%);transition:transform .25s}
-.sheet.on{transform:none}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-radius:20px 20px 0 0;padding:16px;max-height:82%;overflow:auto;transform:translateY(105%);transition:transform .25s,visibility .25s}
+.sheet:not(.on){visibility:hidden}.sheet.on{transform:none}
 @media(prefers-reduced-motion:reduce){.sheet{transition:none}}
 .scrim{position:absolute;inset:0;background:#0009;z-index:9;display:none}.scrim.on{display:block}
 .sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
@@ -65,6 +65,8 @@ header small{display:block;font:400 13px Inter;color:var(--dim);margin-top:2px}
 label{font-size:13px;color:var(--dim)}
 .in{width:100%;font:inherit;font-size:16px;background:#0b0b11;border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:10px 12px;min-height:44px;margin:4px 0 10px}
 textarea.in{resize:vertical}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px}.sugg button{background:#0b0b11;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600;min-height:32px;color:var(--acc)}
+.locked{position:relative}.locked svg{position:absolute;left:12px;top:17px;width:16px;height:16px;fill:var(--dim)}.locked .in{padding-left:36px;color:var(--dim);text-overflow:ellipsis;cursor:not-allowed}
 .lrow{display:flex;gap:12px}.lcol{flex:1}
 .limg{flex:none;width:112px;height:112px;margin-top:4px;border-radius:14px;border:2px dashed var(--line);background:#0b0b11 center/cover no-repeat;display:grid;place-items:end center;cursor:pointer;overflow:hidden}
 .limg span{display:block;width:100%;text-align:center;font-size:13px;font-weight:600;color:#fff;background:#000a;padding:4px 0}
@@ -130,13 +132,15 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
         <div class="lcol">
           <label for="lname">Name</label><input id="lname" class="in" maxlength="32" required autocomplete="off">
           <label for="lsym">Ticker</label><input id="lsym" class="in" maxlength="10" required autocomplete="off">
+          <div class="sugg" id="lsugg" aria-label="Suggested tickers"></div>
         </div>
       </div>
       <label for="ldesc">Description</label><textarea id="ldesc" class="in" rows="3" maxlength="300"></textarea>
-      <details><summary>Add socials (optional)</summary>
+      <label for="lweb">Website: the TikTok video, always linked</label>
+      <div class="locked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 9V7a5 5 0 0 0-10 0v2H5v13h14V9h-2zm-8-2a3 3 0 0 1 6 0v2H9V7z"/></svg><input id="lweb" class="in" readonly tabindex="-1"></div>
+      <details><summary>Add X or Telegram (optional)</summary>
         <label for="lx">X / Twitter link</label><input id="lx" class="in" type="url" placeholder="https://x.com/…">
         <label for="ltg">Telegram link</label><input id="ltg" class="in" type="url" placeholder="https://t.me/…">
-        <label for="lweb">Website</label><input id="lweb" class="in" type="url" placeholder="https://…">
       </details>
       <label for="lbuy">Your first buy (devnet SOL)</label><input id="lbuy" class="in" type="number" min="0.001" step="any" value="0.05" inputmode="decimal">
       <p class="small">Your wallet asks you to approve a few times: a tiny storage payment, two signatures to upload the photo and details, then the launch. Devnet only: free test SOL from <a href="https://faucet.solana.com" target="_blank" rel="noopener">faucet.solana.com</a>.</p>
@@ -146,6 +150,6 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
   </section>
   <div id="toast" hidden></div>
 </div>
-<script src="app.js"></script>
+<script src="app.js?v=053e2c7357"></script>
 </body>
 </html>
