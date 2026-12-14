@@ -17,7 +17,8 @@ jobs:
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           # Optional repo variables (Settings > Secrets and variables > Actions > Variables) to control Apify spend
-          VIDEOS_PER_TOPIC: ${{ vars.VIDEOS_PER_TOPIC }}
+          FEED_SIZE: ${{ vars.FEED_SIZE }}
+          MIN_PLAYS: ${{ vars.MIN_PLAYS }}
           RESULTS_PER_HASHTAG: ${{ vars.RESULTS_PER_HASHTAG }}
           COMMENT_VIDEOS: ${{ vars.COMMENT_VIDEOS }}
           MIN_MINUTES_BETWEEN_FETCHES: ${{ (inputs.force && '1') || vars.MIN_MINUTES_BETWEEN_FETCHES || '1440' }}

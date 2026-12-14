@@ -6,20 +6,31 @@ import { readFile, writeFile } from 'node:fs/promises';
 const TOKEN = process.env.APIFY_TOKEN;
 // Topics the feed is about. Each video is fetched by one of these hashtags and tagged with its topic.
 export const TOPICS = {
-  memes:   { label: 'Memes',   tags: ['memes', 'meme', 'brainrot'],                 words: ['meme', 'brainrot', 'skibidi', 'sigma', 'rizz'] },
-  funny:   { label: 'Funny',   tags: ['funny', 'comedy', 'funnyvideos'],            words: ['funny', 'comedy', 'lol', 'lmao', '😂', '🤣', 'prank', 'fail'] },
-  animals: { label: 'Animals', tags: ['cuteanimals', 'funnyanimals', 'cat', 'dog'], words: ['cat', 'dog', 'puppy', 'kitten', 'animal', 'pet', 'capybara', 'hamster'] },
-  genz:    { label: 'Gen Z',   tags: ['genz', 'trend', 'relatable'],                words: ['genz', 'gen z', 'relatable', 'pov', 'slang', 'tiktok trend'] },
-  news:    { label: 'News',    tags: ['news', 'breakingnews', 'worldnews'],         words: ['news', 'breaking', 'update', 'report'] },
-  ai:      { label: 'AI',      tags: ['ainews', 'artificialintelligence', 'chatgpt'], words: [' ai ', '#ai', 'chatgpt', 'openai', 'claude', 'gemini', 'artificial intelligence', 'llm'] },
-  crypto:  { label: 'Crypto',  tags: ['crypto', 'bitcoin', 'memecoin'],             words: ['crypto', 'bitcoin', 'btc', 'solana', 'memecoin', 'ethereum', 'eth', 'web3'] },
+  // weight = share of the feed. News, facts, memes, AI and crypto lead; funny, animals and Gen Z add variety.
+  news:    { label: 'News',        weight: 20, tags: ['news', 'breakingnews', 'worldnews', 'newsupdate'],
+             words: ['news', 'breaking', 'update', 'report', 'announced', 'headline', 'government', 'election', 'outage'] },
+  facts:   { label: 'World facts', weight: 18, tags: ['didyouknow', 'facts', 'worldfacts', 'history', 'science'],
+             words: ['did you know', 'didyouknow', 'fact', 'history', 'science', 'space', 'geography', 'mystery', 'ancient', 'planet', 'ocean', 'world record'] },
+  memes:   { label: 'Memes',       weight: 18, tags: ['memes', 'meme', 'brainrot', 'memesdaily'],
+             words: ['meme', 'brainrot', 'skibidi', 'sigma', 'rizz', 'aura', 'npc'] },
+  ai:      { label: 'AI',          weight: 16, tags: ['ainews', 'artificialintelligence', 'chatgpt', 'aitools'],
+             words: [' ai ', '#ai', 'chatgpt', 'openai', 'claude', 'anthropic', 'gemini', 'artificial intelligence', 'llm', 'robot', 'agent'] },
+  crypto:  { label: 'Crypto',      weight: 16, tags: ['crypto', 'bitcoin', 'memecoin', 'cryptonews', 'solana'],
+             words: ['crypto', 'bitcoin', 'btc', 'solana', 'memecoin', 'ethereum', 'eth', 'web3', 'pump.fun', 'pumpfun', 'altcoin'] },
+  funny:   { label: 'Funny',       weight: 6,  tags: ['funny', 'comedy'],
+             words: ['funny', 'comedy', 'lol', 'lmao', '😂', '🤣', 'prank', 'fail'] },
+  animals: { label: 'Animals',     weight: 6,  tags: ['cuteanimals', 'funnyanimals'],
+             words: ['cat', 'dog', 'puppy', 'kitten', 'animal', 'pet', 'capybara', 'hamster'] },
+  genz:    { label: 'Gen Z',       weight: 4,  tags: ['genz'],
+             words: ['genz', 'gen z', 'relatable', 'pov', 'slang', 'tiktok trend'] },
 };
 // Personal-life content is left out of the feed.
 const PERSONAL = ['grwm', 'getreadywithme', 'dayinmylife', 'day in my life', 'ditl', 'vlog', 'storytime', 'story time', 'mylife',
   'relationship', 'boyfriend', 'girlfriend', 'husband', 'wife', 'pregnan', 'wedding', 'breakup', 'divorce', 'momlife', 'dadlife',
   'mom life', '#baby', '#child', '#kids', 'toddler', 'routine', 'ootd', 'outfit', 'makeup', 'skincare', 'family', 'my baby', 'gender reveal', 'funeral', 'rip ', 'truecrime', 'true crime', 'murder', 'missing person', 'bullying', 'haul', 'replying to @'];
 const PER_TAG = Number(process.env.RESULTS_PER_HASHTAG || 15);       // Apify bills per result: hashtags x this
-const PER_TOPIC = Number(process.env.VIDEOS_PER_TOPIC || 15);        // how many of each topic make the feed
+const FEED_SIZE = Number(process.env.FEED_SIZE || 100);
+const MIN_PLAYS = Number(process.env.MIN_PLAYS || 20000);           // ignore clips nobody has watched yet
 const COMMENT_VIDEOS = Number(process.env.COMMENT_VIDEOS || 10);       // videos that get top comments
 const COMMENTS_EACH = Number(process.env.COMMENTS_PER_VIDEO || 10);
 const MIN_MINUTES = Number(process.env.MIN_MINUTES_BETWEEN_FETCHES || 0); // skip runs that come too soon, to save credits
@@ -37,7 +48,12 @@ async function apify(actor, input) {
 const MAX_AGE_DAYS = Number(process.env.MAX_AGE_DAYS || 30);
 export function rank(vids, now = Date.now()) {
   const hours = v => v.created ? Math.max(6, (now - Date.parse(v.created)) / 36e5) : 24 * 365;
-  vids.forEach(v => { v.score = Math.round(v.plays / hours(v)); v.fresh = hours(v) <= MAX_AGE_DAYS * 24; });
+  vids.forEach(v => {
+    // views per hour, boosted by how much viewers engage (likes, comments and shares per view)
+    const engage = v.plays ? (v.likes + 3 * v.comments + 5 * v.shares) / v.plays : 0;
+    v.score = Math.round(v.plays / hours(v) * (0.5 + Math.min(1.5, engage * 10)));
+    v.fresh = hours(v) <= MAX_AGE_DAYS * 24;
+  });
   vids.sort((a, b) => (b.fresh - a.fresh) || (b.score - a.score));
   vids.forEach(v => delete v.fresh);
   return vids;
@@ -58,15 +74,27 @@ export function isPersonal(v) {
 export function curate(vids) {
   const byTopic = {};
   for (const v of vids) {
-    if (isPersonal(v)) continue;
+    if (isPersonal(v) || v.plays < MIN_PLAYS) continue;
     const t = topicOf(v); if (!t) continue;
     v.topic = t; (byTopic[t] ||= []).push(v);
   }
-  const lists = Object.keys(TOPICS).map(t => rank(byTopic[t] || []).slice(0, PER_TOPIC));
-  const out = [];
-  for (let i = 0; lists.some(l => i < l.length); i++) for (const l of lists) if (l[i]) out.push(l[i]);
+  // Each topic gets its weighted share of the feed; a topic short of clips hands its slots to the others.
+  const keys = Object.keys(TOPICS), total = keys.reduce((s, k) => s + TOPICS[k].weight, 0);
+  const lists = Object.fromEntries(keys.map(k => [k, rank(byTopic[k] || [])]));
+  const quota = Object.fromEntries(keys.map(k => [k, Math.round(FEED_SIZE * TOPICS[k].weight / total)]));
+  let spare = keys.reduce((s, k) => s + Math.max(0, quota[k] - lists[k].length), 0);
+  for (const k of keys.slice().sort((a, b) => TOPICS[b].weight - TOPICS[a].weight)) {
+    const extra = Math.min(spare, Math.max(0, lists[k].length - quota[k])); quota[k] += extra; spare -= extra;
+  }
+  const picks = Object.fromEntries(keys.map(k => [k, lists[k].slice(0, quota[k])]));
+  // Weighted interleave: always take next from the topic furthest behind its share.
+  const out = [], used = Object.fromEntries(keys.map(k => [k, 0]));
+  while (out.length < FEED_SIZE) {
+    const k = keys.filter(k => used[k] < picks[k].length).sort((a, b) => used[a] / picks[a].length - used[b] / picks[b].length)[0];
+    if (!k) break; out.push(picks[k][used[k]++]);
+  }
   out.forEach(v => { delete v.tags; delete v.searchTag; });
-  return out.slice(0, 100);
+  return out;
 }
 
 async function fromApify() {

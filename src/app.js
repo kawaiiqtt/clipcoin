@@ -25,7 +25,7 @@ let poolConfig = null;
 let wallet = null, walletPk = null, walletSol = 0;
 let cur = null, side = 'b', holding = 0;
 let topic = 'all';
-const TOPICS = [['all', 'For you'], ['memes', 'Memes'], ['funny', 'Funny'], ['animals', 'Animals'], ['genz', 'Gen Z'], ['news', 'News'], ['ai', 'AI'], ['crypto', 'Crypto']];
+const TOPICS = [['all', 'For you'], ['news', 'News'], ['facts', 'World facts'], ['memes', 'Memes'], ['ai', 'AI'], ['crypto', 'Crypto'], ['funny', 'Funny'], ['animals', 'Animals'], ['genz', 'Gen Z']];
 
 /* ---------- toast ---------- */
 function toast(msg, link) {
