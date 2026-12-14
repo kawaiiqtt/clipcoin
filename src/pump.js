@@ -95,7 +95,7 @@ async function fundIrys(irys, amount, onStep) {
     throw new Error(`Storage top-up ${id} was sent but not credited yet. Wait a minute and press Launch again; it will be used then.`);
   }
 }
-export async function launchPump({ conn, rpc, wallet, walletPk, video, form, image, onStep, sendTx, Keypair }) {
+export async function launchPump({ conn, rpc, wallet, walletPk, video, form, image, onStep, sendTx, sendTxs, Keypair }) {
   const mint = Keypair.generate();
   onStep('Preparing upload…');
   const irys = await irysFor(wallet, walletPk, rpc);
@@ -121,7 +121,12 @@ export async function launchPump({ conn, rpc, wallet, walletPk, video, form, ima
   const ixs = await PUMP_SDK.createV2AndBuyInstructions({ global, mint: mint.publicKey, name: form.name, symbol: form.symbol,
     uri: direct(up.id), creator: walletPk, user: walletPk, solAmount: sol, mayhemMode: false,
     amount: getBuyTokenAmountFromSolAmount({ global, feeConfig, mintSupply: null, bondingCurve: null, amount: sol }) });
-  const sig = await sendTx(new Transaction().add(...ixs), [mint]);
+  // A long name plus the storage link can push create+buy past Solana's 1232-byte limit: then send create and buy
+  // as two transactions, approved together in one wallet prompt.
+  const one = new Transaction().add(...ixs); one.feePayer = walletPk; one.recentBlockhash = PublicKey.default.toBase58();
+  const fits = one.serializeMessage().length + 1 + 64 * 2 <= 1232;
+  const sig = fits ? await sendTx(new Transaction().add(...ixs), [mint])
+    : await sendTxs([{ tx: new Transaction().add(ixs[0]), signers: [mint] }, { tx: new Transaction().add(...ixs.slice(1)) }]);
   return { sig, mint: mint.publicKey };
 }
 
