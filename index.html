@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clip coin feed</title>
+<meta name="claude:search" content="A clickable prototype of a vertical short-video feed where every trending clip can be bought and sold like a Solana memecoin. Swipe through full-screen clips, see likes and comments, and use a buy and sell sheet driven by a simulated bonding curve; the first buy launches the clip's token. Looks like a dark phone video app with a trading panel, similar to a TikTok feed crossed with a pump-style token launcher.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07070b;--ink:#f4f4f7;--dim:#a3a3b2;--card:#15151d;--line:#2a2a36;--up:#22e58b;--down:#ff3b6b;--acc:#25f4ee}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow:hidden;display:flex;justify-content:center}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#app{position:relative;width:100%;max-width:460px;height:100%;display:flex;flex-direction:column;background:#000}
+header{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:10px;padding:12px 16px;background:linear-gradient(#000c,#0000)}
+header h1{font:700 20px/1.05 'Space Grotesk',sans-serif;margin:0;flex:1}
+header small{display:block;font:400 13px Inter;color:var(--dim)}
+.wal{background:#ffffff1a;border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px;min-height:40px}
+#feed{flex:1;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none}
+#feed::-webkit-scrollbar{display:none}
+.clip{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden}
+.scene{position:absolute;inset:0}
+.scene .b{position:absolute;border-radius:50%;filter:blur(2px);opacity:.85;animation:fl 7s ease-in-out infinite alternate}
+.scene .word{position:absolute;left:8%;right:22%;top:30%;font:700 clamp(40px,12vw,64px)/1 'Space Grotesk',sans-serif;letter-spacing:-.02em;text-shadow:0 4px 30px #0008}
+@keyframes fl{to{transform:translate(20px,-30px) scale(1.15)}}
+@media(prefers-reduced-motion:reduce){.scene .b{animation:none}}
+.rail{position:absolute;right:10px;bottom:150px;display:flex;flex-direction:column;align-items:center;gap:16px;z-index:2}
+.rail button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;font-weight:600;min-width:48px;min-height:48px}
+.rail svg{width:34px;height:34px;filter:drop-shadow(0 2px 4px #0008)}
+.rail .liked svg{fill:var(--down);stroke:var(--down)}
+.av{width:48px;height:48px;border-radius:50%;border:2px solid #fff;display:grid;place-items:center;font:700 18px 'Space Grotesk'}
+.meta{position:absolute;left:14px;right:78px;bottom:96px;z-index:2;text-shadow:0 1px 3px #000a}
+.meta b{font-size:16px}.meta p{margin:4px 0 0;font-size:15px}
+.meta .snd{font-size:13px;color:#ddd;margin-top:6px}
+.tok{position:absolute;left:10px;right:10px;bottom:14px;z-index:3;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:#0d0d14e6;border:1px solid var(--line);backdrop-filter:blur(8px)}
+.tok .t{flex:1;font-size:13px;color:var(--dim);line-height:1.3}
+.tok .t strong{display:block;color:var(--ink);font-size:15px}
+.tok canvas{width:72px;height:32px}
+.up{color:var(--up)}.down{color:var(--down)}
+.cta{background:var(--up);color:#04140c;font-weight:700;border-radius:12px;padding:0 16px;min-height:44px}
+.cta.new{background:var(--acc);color:#001a19}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-radius:20px 20px 0 0;padding:16px;max-height:78%;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .25s}
+.sheet.on{transform:none}
+@media(prefers-reduced-motion:reduce){.sheet{transition:none}}
+.scrim{position:absolute;inset:0;background:#0008;z-index:9;display:none}.scrim.on{display:block}
+.sh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.sh h2{font:700 20px/1.1 'Space Grotesk';margin:0}
+.x{min-width:44px;min-height:44px;font-size:22px;color:var(--dim)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:#0b0b11;border-radius:12px;padding:4px;margin-bottom:12px}
+.tabs button{min-height:40px;border-radius:9px;font-weight:700;color:var(--dim)}
+.tabs .on.b{background:var(--up);color:#04140c}.tabs .on.s{background:var(--down);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.stats div{background:#0b0b11;border-radius:10px;padding:8px}
+.stats span{display:block;font-size:13px;color:var(--dim)}.stats b{font-size:15px}
+#chart{width:100%;height:110px;display:block;background:#0b0b11;border-radius:10px;margin-bottom:12px}
+label{font-size:13px;color:var(--dim)}
+.amt{display:flex;gap:8px;margin:4px 0 8px}
+.amt input{flex:1;font-size:16px;background:#0b0b11;border:1px solid var(--line);border-radius:10px;color:var(--ink);padding:10px 12px;min-height:44px}
+.pre{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.pre button{background:#0b0b11;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;min-height:36px}
+.q{font-size:14px;color:var(--dim);margin-bottom:10px;min-height:20px}
+.go{width:100%;min-height:50px;border-radius:12px;font-weight:700;font-size:16px}
+.go.b{background:var(--up);color:#04140c}.go.s{background:var(--down);color:#fff}
+.go:disabled{opacity:.4;cursor:default}
+.trades{margin-top:12px;overflow:auto;font-size:13px}
+.trades div{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);color:var(--dim)}
+.cm{overflow:auto;flex:1}
+.cm div{padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.cm b{font-size:13px;color:var(--dim);display:block}
+.cm small{color:var(--dim);font-size:13px}
+.note{font-size:13px;color:var(--dim);text-align:center;padding:6px 16px 0}
+#toast{position:absolute;top:70px;left:50%;transform:translateX(-50%);background:#fff;color:#000;padding:10px 16px;border-radius:999px;font-weight:600;font-size:14px;z-index:20;display:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Clipcoin<small>Top 100 trending · next refresh in <span id="cd">30:00</span></small></h1>
+    <button class="wal" id="wal">◎ 10.00 SOL</button>
+  </header>
+  <main id="feed" aria-label="Video feed"></main>
+  <div class="scrim" id="scrim"></div>
+  <section class="sheet" id="trade" aria-label="Trade">
+    <div class="sh"><h2 id="tt">Trade</h2><button class="x" data-close aria-label="Close">×</button></div>
+    <div class="stats" id="st"></div>
+    <canvas id="chart"></canvas>
+    <div class="tabs"><button id="tb" class="b on">Buy</button><button id="ts" class="s">Sell</button></div>
+    <label for="amt" id="al">Amount in SOL</label>
+    <div class="amt"><input id="amt" type="number" min="0" step="0.01" value="0.5" inputmode="decimal"></div>
+    <div class="pre" id="pre"></div>
+    <div class="q" id="quote"></div>
+    <button class="go b" id="go">Buy</button>
+    <p class="note">Prototype: sample clips, simulated SOL, no real transactions.</p>
+    <div class="trades" id="trades"></div>
+  </section>
+  <section class="sheet" id="cmts" aria-label="Comments">
+    <div class="sh"><h2 id="ct">Comments</h2><button class="x" data-close aria-label="Close">×</button></div>
+    <div class="cm" id="cml"></div>
+  </section>
+  <div id="toast"></div>
+</div>
+<script>
+{
+const SOLUSD=180, SUPPLY=1e9, V0S=30, V0T=1.073e9;
+const sample=[
+ ['dancequeen.mia','When the beat drops at 2am','BEAT DROP',['#ff2e7e','#7a00ff'],2.4e6,18200,'original sound - mia'],
+ ['chef.rodrigo','One-pan garlic butter noodles in 90 seconds','NOODLES',['#ff8a00','#ffd23f'],1.1e6,9400,'cooking vibes'],
+ ['catsofqueens','He knocked it off the table on purpose','CHAOS CAT',['#00c2ff','#003b73'],5.8e6,41000,'original sound - catsofqueens'],
+ ['streetfit.jo','Day 47 of the 100 pull-up challenge','DAY 47',['#22e58b','#004d2c'],860e3,5100,'gym phonk mix'],
+ ['tinyhouse.lena','My 180 sq ft house tour','HOUSE TOUR',['#f5d0a9','#8b4f2a'],3.2e6,22800,'lofi morning'],
+ ['prankdad','Told my kids the wifi is gone forever','NO WIFI',['#ff3b6b','#2a0010'],7.1e6,66000,'original sound - prankdad'],
+ ['skate.kai','First kickflip down the 7 stair','7 STAIR',['#ffe600','#1a1a1a'],1.9e6,12700,'punk loop'],
+ ['plantmom.ari','Propagating a monstera from one cutting','ONE CUTTING',['#7dd87d','#1f5132'],640e3,3800,'rainy cafe']];
+const names=['jaylen','sofia','omar','kat','dev','lucy','min','theo','zara','nico'];
+const lines=['this is the one','not me watching this 6 times','who else is here from the fyp','bought the top again','the ending though','need part 2','LMAO','sending this to everyone','how is this real','I am crying'];
+let wallet=10, side='b', cur=null;
+const clips=sample.map((s,i)=>({id:i,user:s[0],cap:s[1],word:s[2],col:s[3],likes:s[4],cc:s[5],snd:s[6],liked:false,
+  launched:i%3!==0, vs:V0S, vt:V0T, hold:0, hist:[], trades:[],
+  cmts:Array.from({length:12},(_,j)=>({u:names[(i+j)%10],t:lines[(i*3+j)%10],l:Math.round(Math.random()*4000)}))}));
+const price=c=>c.vs/c.vt;
+const mcap=c=>price(c)*SUPPLY*SOLUSD;
+const usd=n=>n>=1e6?'$'+(n/1e6).toFixed(2)+'M':n>=1e3?'$'+(n/1e3).toFixed(1)+'K':'$'+n.toFixed(0);
+const num=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':String(Math.round(n));
+const esc=s=>String(s).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
+const tick=c=>`$${c.word.replace(/\s/g,'').slice(0,8)}`;
+function buy(c,sol){const k=c.vs*c.vt,out=c.vt-k/(c.vs+sol);c.vs+=sol;c.vt-=out;return out}
+function sell(c,t){const k=c.vs*c.vt,out=c.vs-k/(c.vt+t);c.vt+=t;c.vs-=out;return out}
+clips.forEach(c=>{c.hist.push(price(c));if(c.launched)for(let i=0;i<60;i++){Math.random()<.58?buy(c,Math.random()*3):sell(c,Math.random()*4e7);if(c.vs<V0S){c.vs=V0S;c.vt=V0T}c.hist.push(price(c))}});
+const heart='<svg viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="1.5"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.6 4.5c2.1 0 3.5 1.2 4.4 2.6h2c.9-1.4 2.3-2.6 4.4-2.6 3.6 0 5.7 3.8 4.2 7.2C19.5 16.4 12 21 12 21z"/></svg>';
+const bub='<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.4 1.2 4.6 3.1 6.1L4 21l4.2-1.9c1.2.4 2.5.6 3.8.6 5.5 0 10-3.8 10-8.5S17.5 3 12 3z"/></svg>';
+const shr='<svg viewBox="0 0 24 24" fill="#fff"><path d="M14 4v4C7 9 4 13 3 19c2.5-3.5 6-5 11-5v4l7-7-7-7z"/></svg>';
+const feed=document.getElementById('feed');
+feed.innerHTML=clips.map(c=>`<article class="clip" data-i="${c.id}">
+ <div class="scene" style="background:linear-gradient(160deg,${c.col[0]},${c.col[1]})">
+  <div class="b" style="width:60%;height:40%;left:-10%;top:55%;background:${c.col[1]}"></div>
+  <div class="b" style="width:45%;height:30%;right:-8%;top:12%;background:${c.col[0]};filter:brightness(1.4) blur(2px)"></div>
+  <div class="word">${esc(c.word)}</div></div>
+ <div class="rail">
+  <div class="av" style="background:${c.col[1]}">${esc(c.user[0].toUpperCase())}</div>
+  <button data-a="like" aria-label="Like">${heart}<span>${num(c.likes)}</span></button>
+  <button data-a="cm" aria-label="Comments">${bub}<span>${num(c.cc)}</span></button>
+  <button data-a="share" aria-label="Share">${shr}<span>Share</span></button>
+ </div>
+ <div class="meta"><b>@${esc(c.user)}</b><p>${esc(c.cap)}</p><div class="snd">♪ ${esc(c.snd)}</div></div>
+ <div class="tok"><div class="t"></div><canvas width="144" height="64"></canvas><button class="cta" data-a="trade"></button></div>
+</article>`).join('');
+const card=i=>feed.querySelector(`[data-i="${i}"]`);
+function spark(cv,h,w2,h2){const x=cv.getContext('2d'),W=w2||cv.width,H=h2||cv.height;x.clearRect(0,0,W,H);if(h.length<2)return;
+ const mn=Math.min(...h),mx=Math.max(...h),r=mx-mn||1;x.lineWidth=2.5;x.strokeStyle=h.at(-1)>=h[0]?'#22e58b':'#ff3b6b';x.beginPath();
+ h.forEach((v,i)=>{const px=i/(h.length-1)*W,py=H-4-(v-mn)/r*(H-8);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
+function paintTok(c){const el=card(c.id).querySelector('.tok'),t=el.querySelector('.t'),b=el.querySelector('.cta');
+ if(!c.launched){t.innerHTML=`<strong>${esc(tick(c))} · not launched</strong>First buy launches this clip on Solana`;b.textContent='Launch';b.className='cta new';spark(el.querySelector('canvas'),[]);return}
+ const ch=(price(c)/c.hist[Math.max(0,c.hist.length-25)]-1)*100;
+ t.innerHTML=`<strong>${esc(tick(c))} ${usd(mcap(c))}</strong><span class="${ch>=0?'up':'down'}">${ch>=0?'+':''}${ch.toFixed(1)}%</span> · ${c.hold?num(c.hold)+' held':'mcap'}`;
+ b.textContent='Trade';b.className='cta';spark(el.querySelector('canvas'),c.hist.slice(-40))}
+clips.forEach(paintTok);
+const $=id=>document.getElementById(id), trade=$('trade'), cmts=$('cmts'), scrim=$('scrim');
+function open(s){s.classList.add('on');scrim.classList.add('on')}
+function close(){trade.classList.remove('on');cmts.classList.remove('on');scrim.classList.remove('on');cur=null}
+scrim.onclick=close;document.querySelectorAll('[data-close]').forEach(b=>b.onclick=close);
+addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2200)}
+function paintWal(){$('wal').textContent=`◎ ${wallet.toFixed(2)} SOL`}
+function drawChart(){const cv=$('chart'),r=devicePixelRatio||1;cv.width=cv.clientWidth*r;cv.height=cv.clientHeight*r;spark(cv,cur.hist.slice(-80))}
+function paintTrade(){const c=cur;$('tt').textContent=`${tick(c)} · @${c.user}`;
+ $('st').innerHTML=[['Market cap',c.launched?usd(mcap(c)):'—'],['Price',c.launched?'◎ '+price(c).toExponential(2):'—'],['You hold',num(c.hold)]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+ $('tb').classList.toggle('on',side==='b');$('ts').classList.toggle('on',side==='s');
+ $('al').textContent=side==='b'?'Amount in SOL':'Amount in tokens';
+ $('pre').innerHTML=(side==='b'?['0.1','0.5','1','5']:['25%','50%','100%']).map(p=>`<button data-p="${p}">${side==='b'?p+' SOL':p}</button>`).join('');
+ const g=$('go');g.className='go '+side;g.textContent=side==='b'?(c.launched?'Buy':'Buy and launch'):'Sell';
+ $('trades').innerHTML=c.trades.slice(-8).reverse().map(t=>`<div><span class="${t.s==='b'?'up':'down'}">${t.s==='b'?'Bought':'Sold'}</span><span>${num(t.tok)} tokens</span><span>◎ ${t.sol.toFixed(3)}</span></div>`).join('');
+ drawChart();quote()}
+function quote(){const c=cur,v=parseFloat($('amt').value)||0,g=$('go');let m='',ok=v>0;
+ if(side==='b'){ok=ok&&v<=wallet;const k=c.vs*c.vt,out=c.vt-k/(c.vs+v);m=v>wallet?'Not enough SOL':`≈ ${num(out)} tokens · ${(out/SUPPLY*100).toFixed(2)}% of supply`}
+ else{ok=ok&&v<=c.hold;const k=c.vs*c.vt,out=c.vs-k/(c.vt+v);m=v>c.hold?'You do not hold that many':`≈ ◎ ${out.toFixed(4)} (${usd(out*SOLUSD)})`}
+ $('quote').textContent=v?m:'';g.disabled=!ok}
+$('amt').oninput=quote;
+$('tb').onclick=()=>{side='b';$('amt').value='0.5';paintTrade()};
+$('ts').onclick=()=>{side='s';$('amt').value=Math.floor(cur.hold/2)||'';paintTrade()};
+$('pre').onclick=e=>{const p=e.target.dataset.p;if(!p)return;$('amt').value=p.endsWith('%')?Math.floor(cur.hold*parseInt(p)/100):p;quote()};
+$('go').onclick=()=>{const c=cur,v=parseFloat($('amt').value)||0;if(!v)return;
+ if(side==='b'){if(v>wallet)return;const first=!c.launched;c.launched=true;const t=buy(c,v);wallet-=v;c.hold+=t;c.trades.push({s:'b',tok:t,sol:v});toast(first?`${tick(c)} launched · you are the first holder`:`Bought ${num(t)} ${tick(c)}`)}
+ else{if(v>c.hold)return;const s=sell(c,v);wallet+=s;c.hold-=v;c.trades.push({s:'s',tok:v,sol:s});toast(`Sold for ◎ ${s.toFixed(3)}`)}
+ c.hist.push(price(c));paintWal();paintTok(c);paintTrade();save()};
+feed.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const c=clips[b.closest('.clip').dataset.i];
+ if(b.dataset.a==='like'){c.liked=!c.liked;c.likes+=c.liked?1:-1;b.classList.toggle('liked',c.liked);b.querySelector('span').textContent=num(c.likes)}
+ if(b.dataset.a==='share'){navigator.clipboard?.writeText(`${tick(c)} on Clipcoin`).then(()=>toast('Link copied'),()=>toast('Copy not allowed here'))}
+ if(b.dataset.a==='cm'){$('ct').textContent=`${num(c.cc)} comments`;$('cml').innerHTML=c.cmts.map(m=>`<div><b>${esc(m.u)}</b>${esc(m.t)}<br><small>♥ ${num(m.l)}</small></div>`).join('');open(cmts)}
+ if(b.dataset.a==='trade'){cur=c;side='b';$('amt').value='0.5';open(trade);paintTrade()}};
+$('wal').onclick=()=>{wallet=10;paintWal();save();toast('Demo wallet reset to 10 SOL')};
+// simulated market activity from other traders
+setInterval(()=>{clips.forEach(c=>{if(!c.launched)return;Math.random()<.55?buy(c,Math.random()*.8):sell(c,Math.random()*1.2e7);if(c.vs<V0S){c.vs=V0S;c.vt=V0T}c.hist.push(price(c));if(c.hist.length>300)c.hist.shift();paintTok(c)});if(cur)paintTrade()},2500);
+let left=1800;setInterval(()=>{left=left>0?left-1:1800;$('cd').textContent=`${String(left/60|0).padStart(2,'0')}:${String(left%60).padStart(2,'0')}`},1000);
+function save(){try{localStorage.setItem('clipcoin',JSON.stringify({wallet,h:clips.map(c=>c.hold)}))}catch(e){}}
+try{const s=JSON.parse(localStorage.getItem('clipcoin'));if(s){wallet=s.wallet;s.h.forEach((h,i)=>{if(clips[i]&&h>0){clips[i].hold=h;clips[i].launched=true;paintTok(clips[i])}})}}catch(e){}
+paintWal();
+}
+</script>
+</body>
+</html>
