@@ -17,7 +17,7 @@ export const TOPICS = {
 // Personal-life content is left out of the feed.
 const PERSONAL = ['grwm', 'getreadywithme', 'dayinmylife', 'day in my life', 'ditl', 'vlog', 'storytime', 'story time', 'mylife',
   'relationship', 'boyfriend', 'girlfriend', 'husband', 'wife', 'pregnan', 'wedding', 'breakup', 'divorce', 'momlife', 'dadlife',
-  'mom life', '#baby', '#child', '#kids', 'toddler', 'routine', 'ootd', 'outfit', 'makeup', 'skincare', 'family', 'my baby', 'gender reveal', 'funeral', 'rip '];
+  'mom life', '#baby', '#child', '#kids', 'toddler', 'routine', 'ootd', 'outfit', 'makeup', 'skincare', 'family', 'my baby', 'gender reveal', 'funeral', 'rip ', 'truecrime', 'true crime', 'murder', 'missing person', 'bullying', 'haul', 'replying to @'];
 const PER_TAG = Number(process.env.RESULTS_PER_HASHTAG || 15);       // Apify bills per result: hashtags x this
 const PER_TOPIC = Number(process.env.VIDEOS_PER_TOPIC || 15);        // how many of each topic make the feed
 const COMMENT_VIDEOS = Number(process.env.COMMENT_VIDEOS || 10);       // videos that get top comments
