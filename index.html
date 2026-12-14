@@ -90,7 +90,7 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
 .cm b{font-size:13px;color:var(--dim);display:block}.cm small,.muted{color:var(--dim);font-size:13px}
 #toast{position:absolute;top:112px;left:12px;right:12px;margin:auto;width:fit-content;max-width:calc(100% - 24px);background:#fff;color:#000;padding:10px 16px;border-radius:14px;font-weight:600;font-size:14px;z-index:20}
 #toast a{color:#0057ff}
-#addf .go+.go{margin-top:8px}.go.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}</style>
+#lfeed{margin-top:8px}#llerr button{color:var(--acc);text-decoration:underline;font:inherit;background:none;border:0;padding:0}.go.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}</style>
 </head>
 <body>
 <div id="app">
@@ -120,16 +120,12 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
     <div class="sh"><h2 id="ct">Comments</h2><button class="x" data-close aria-label="Close">×</button></div>
     <div class="cm" id="cml"></div>
   </section>
-  <section class="sheet" id="add" aria-label="Add a clip">
-    <div class="sh"><h2>Add a TikTok</h2><button class="x" data-close aria-label="Close">×</button></div>
-    <form id="addf"><label for="link">Video link</label><input id="link" type="url" placeholder="https://www.tiktok.com/@name/video/…" autocomplete="off">
-    <p class="small down" id="lerr"></p>
-    <button class="go b" type="submit" value="launch">Launch as coin</button>
-    <button class="go ghost" type="submit" value="feed">Just show in feed</button></form>
-  </section>
   <section class="sheet" id="launch" aria-label="Launch a coin">
     <div class="sh"><h2>Launch on pump.fun</h2><button class="x" data-close aria-label="Close">×</button></div>
     <form id="lform">
+      <div id="laddrow" hidden><label for="llink">TikTok video link</label>
+        <input id="llink" class="in" type="url" inputmode="url" placeholder="Paste a TikTok link: tiktok.com/@name/video/…" autocomplete="off">
+        <p class="small down" id="llerr" aria-live="polite"></p></div>
       <p class="small" id="lvid"></p>
       <div class="lrow">
         <label class="limg" id="limg" for="lfile"><span>Upload photo</span></label>
@@ -154,10 +150,11 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
       <p class="small">Your wallet asks you to approve a few times: a tiny storage payment, two signatures to upload the photo and details, then the launch. Devnet only: free test SOL from <a href="https://faucet.solana.com" target="_blank" rel="noopener">faucet.solana.com</a>.</p>
       <p class="q" id="lstep" aria-live="polite"></p>
       <button class="go b" id="lgo" type="submit">Launch coin</button>
+      <button class="go ghost" id="lfeed" type="button" hidden>Just add to feed, don't launch</button>
     </form>
   </section>
   <div id="toast" hidden></div>
 </div>
-<script src="app.js?v=54623524d0"></script>
+<script src="app.js?v=7fe6739bfb"></script>
 </body>
 </html>

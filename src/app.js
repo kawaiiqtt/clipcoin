@@ -287,9 +287,9 @@ async function sendTx(tx, extraSigners = []) {
 }
 
 /* ---------- trade sheet ---------- */
-const trade = $('trade'), cmts = $('cmts'), scrim = $('scrim'), addSheet = $('add');
+const trade = $('trade'), cmts = $('cmts'), scrim = $('scrim');
 function open(s) { s.classList.add('on'); scrim.classList.add('on'); }
-function close() { [trade, cmts, addSheet, $('launch')].forEach(s => s.classList.remove('on')); scrim.classList.remove('on'); cur = null; }
+function close() { [trade, cmts, $('launch')].forEach(s => s.classList.remove('on')); scrim.classList.remove('on'); cur = null; }
 
 async function loadHolding() {
   holding = 0; const p = cur && pools.get(cur.id);
@@ -395,7 +395,17 @@ async function setLaunchImage(blob) {
   launchImage = blob;
   const u = URL.createObjectURL(blob); $('limg').style.backgroundImage = `url("${u}")`; $('limg').classList.add('has');
 }
-async function openLaunch(v) {
+// The launch form. From "Add clip" it starts empty with a link field on top; pasting a link fills it in.
+async function openLaunch(v, fromAdd = false) {
+  $('laddrow').hidden = !fromAdd; $('lfeed').hidden = !fromAdd;
+  if (!fromAdd) return fillLaunch(v).then(() => open($('launch')));
+  launchVideo = null; $('llink').value = ''; $('llerr').textContent = '';
+  ['lname', 'lsym', 'ldesc', 'lweb', 'lx', 'ltg'].forEach(k => ($(k).value = '')); $('lsugg').innerHTML = ''; $('lvid').textContent = '';
+  $('lbuy').value = '0.05'; $('lstep').textContent = ''; $('limg').style.backgroundImage = ''; $('limg').classList.remove('has'); launchImage = null;
+  $('lgo').disabled = true; $('lgo').textContent = 'Paste a link to start';
+  open($('launch')); setTimeout(() => $('llink').focus({ preventScroll: true }), 260);
+}
+async function fillLaunch(v) {
   launchVideo = v;
   const sg = suggest(v.caption || '', v.author || '', { topic: v.topic, comments: v.topComments || [] });
   const name = sg.name;
@@ -406,8 +416,40 @@ async function openLaunch(v) {
   $('lvid').textContent = v.author ? `From @${v.author}'s TikTok` : 'From this TikTok';
   $('lstep').textContent = ''; $('lgo').disabled = false; $('lgo').textContent = walletPk ? 'Launch coin' : 'Connect wallet';
   await setLaunchImage(await defaultImage(name, v.author));
-  open($('launch'));
 }
+// Put a pasted clip at the top of the feed (or find it there) and return it.
+function addPasted(u, id) {
+  let i = videos.findIndex(v => v.id === id);
+  if (i < 0) { videos.unshift({ id, url: u, author: (u.match(/@([^/?]+)/) || [])[1] || '', caption: '', plays: 0, likes: 0, comments: 0, shares: 0, topComments: [] }); i = 0; }
+  unavailable.delete(id); topic = 'all';
+  return videos[i];
+}
+let linkTimer;
+$('llink').oninput = () => { clearTimeout(linkTimer); linkTimer = setTimeout(readLink, 250); };
+async function readLink() {
+  const u = $('llink').value.trim(), id = idOf(u);
+  if (!u) return;
+  if (!id) { $('llerr').textContent = 'Paste the full video link, like tiktok.com/@name/video/123… (open short vm.tiktok links in a browser first to get it)'; return; }
+  if (launchVideo?.id === id) return;
+  $('llerr').textContent = 'Loading clip…';
+  const v = addPasted(u, id);
+  if (!v.caption) await fillFromOembed(v);
+  if ($('llink').value.trim() !== u) return;                 // the link changed while loading
+  renderFeed();
+  if (pools.get(id)) {
+    $('llerr').innerHTML = 'This clip is already a coin. <button type="button" id="ltrade">Trade it</button>';
+    $('ltrade').onclick = () => { close(); goTo(document.querySelector(`.clip[data-i="${videos.indexOf(v)}"]`)); openCoin(v); };
+    $('lgo').disabled = true; $('lgo').textContent = 'Already launched'; return;
+  }
+  $('llerr').textContent = '';
+  await fillLaunch(v);
+}
+$('lfeed').onclick = () => {
+  const u = $('llink').value.trim(), id = idOf(u);
+  if (!id) { $('llerr').textContent = 'Paste a TikTok video link first'; return; }
+  const v = addPasted(u, id); renderFeed(); close();
+  goTo(document.querySelector(`.clip[data-i="${videos.indexOf(v)}"]`)); toast('Added to the feed');
+};
 $('lfile').onchange = async () => {
   const f = $('lfile').files[0]; if (!f) return;
   if (!/^image\/(png|jpe?g|gif|webp)$/.test(f.type)) return toast('Use a PNG, JPG, GIF or WebP image');
@@ -434,6 +476,7 @@ $('lform').onsubmit = async e => {
     for (let i = 0; i < 6 && !(pools.get(launchVideo.id)?.kind === 'pump'); i++) { await new Promise(r => setTimeout(r, 2500)); await loadAll(); }
     await refreshWallet();
     const i = videos.indexOf(launchVideo); if (i >= 0) paintTok(i);
+    if ($('lfeed').hidden === false) goTo(document.querySelector(`.clip[data-i="${i}"]`));
     close(); toast(`$${form.symbol} is live on pump.fun (devnet)`, EXPLORER(r.sig));
   } catch (err) {
     console.error(err);
@@ -486,7 +529,7 @@ $('ts').onclick = () => { side = 's'; $('amt').value = holding ? String(Math.flo
 $('pre').onclick = e => { const x = e.target.dataset.p; if (!x) return; $('amt').value = x.endsWith('%') ? String(Math.floor(holding * parseInt(x) / 100)) : x; quote(); };
 $('go').onclick = execute;
 $('wal').onclick = async () => { if (!walletPk) await connect(); else { await refreshWallet(); toast('Need devnet SOL? Use faucet.solana.com', 'https://faucet.solana.com'); } };
-$('addbtn').onclick = () => { $('link').value = ''; $('lerr').textContent = ''; open(addSheet); setTimeout(() => $('link').focus({ preventScroll: true }), 260); };
+$('addbtn').onclick = () => openLaunch(null, true);
 // Fill in a pasted clip's caption, author and cover from TikTok's public oEmbed (allowed from browsers).
 async function fillFromOembed(v) {
   try {
@@ -503,22 +546,6 @@ async function openCoin(v) {
   if (!pools.get(v.id)) return openLaunch(v);
   side = 'b'; $('amt').value = pools.get(v.id).kind === 'pump' ? '0.05' : '0.1'; open(trade); await loadHolding(); paintTrade();
 }
-$('addf').onsubmit = async e => {
-  e.preventDefault();
-  const launch = e.submitter?.value !== 'feed';
-  const u = $('link').value.trim(), id = idOf(u);
-  if (!id) { $('lerr').textContent = 'Paste the full video link, like tiktok.com/@name/video/123… (open short vm.tiktok links in a browser first to get it)'; return; }
-  let i = videos.findIndex(v => v.id === id);
-  topic = 'all';
-  const fresh = i < 0;
-  if (fresh) { videos.unshift({ id, url: u, author: (u.match(/@([^/?]+)/) || [])[1] || '', caption: '', plays: 0, likes: 0, comments: 0, shares: 0, topComments: [] }); i = 0; }
-  const v = videos[i];
-  if (fresh || !v.caption) { $('lerr').textContent = ''; await fillFromOembed(v); }
-  unavailable.delete(id);
-  renderFeed();
-  close(); goTo(document.querySelector(`.clip[data-i="${i}"]`));
-  if (launch) { if (pools.get(id)) toast('This clip is already a coin, opening its trade'); setTimeout(() => openCoin(v), 300); }
-};
 
 // A clip's own Clipcoin page: opens the site on that clip (shared links and the coin's website).
 const clipLink = id => `${location.origin}${location.pathname}?v=${id}`;
@@ -527,6 +554,21 @@ async function copyText(t) {
   const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;opacity:0';
   document.body.append(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); return ok;
 }
+
+// Phones keep old copies of the site. When a newer build is live, reload once onto it.
+const MY_BUILD = (document.currentScript?.src.match(/[?&]v=([a-z0-9]+)/) || [])[1] || '';
+async function checkForUpdate() {
+  if (!MY_BUILD) return;
+  try {
+    const html = await (await fetch(`${location.pathname}?fresh=${Date.now()}`, { cache: 'no-store' })).text();
+    const live = (html.match(/app\.js\?v=([a-z0-9]+)/) || [])[1];
+    if (live && live !== MY_BUILD && sessionStorage.getItem('clipcoin-reloaded') !== live) {
+      sessionStorage.setItem('clipcoin-reloaded', live); location.reload();
+    }
+  } catch {}
+}
+checkForUpdate();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
 
 /* ---------- start ---------- */
 (async () => {
