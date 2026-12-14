@@ -4,8 +4,11 @@
 import { readFile, writeFile } from 'node:fs/promises';
 
 const TOKEN = process.env.APIFY_TOKEN;
-const HASHTAGS = (process.env.TRENDING_HASHTAGS || 'fyp,foryou,viral,trending,funny').split(',');
-const COMMENT_VIDEOS = Number(process.env.COMMENT_VIDEOS || 30);
+const HASHTAGS = (process.env.TRENDING_HASHTAGS || 'fyp,viral').split(',').map(s => s.trim()).filter(Boolean);
+const PER_TAG = Number(process.env.RESULTS_PER_HASHTAG || 60);       // Apify bills per result: hashtags x this
+const COMMENT_VIDEOS = Number(process.env.COMMENT_VIDEOS || 10);       // videos that get top comments
+const COMMENTS_EACH = Number(process.env.COMMENTS_PER_VIDEO || 10);
+const MIN_MINUTES = Number(process.env.MIN_MINUTES_BETWEEN_FETCHES || 0); // skip runs that come too soon, to save credits
 const idOf = u => (String(u).match(/\/video\/(\d+)/) || [])[1];
 
 async function apify(actor, input) {
@@ -17,7 +20,7 @@ async function apify(actor, input) {
 
 async function fromApify() {
   const items = await apify('clockworks~tiktok-scraper', {
-    hashtags: HASHTAGS, resultsPerPage: 60, shouldDownloadVideos: false, shouldDownloadCovers: false });
+    hashtags: HASHTAGS, resultsPerPage: PER_TAG, shouldDownloadVideos: false, shouldDownloadCovers: false });
   const seen = new Set();
   const vids = items.map(v => ({
     id: String(v.id || idOf(v.webVideoUrl) || ''),
@@ -33,13 +36,13 @@ async function fromApify() {
   if (COMMENT_VIDEOS > 0) {
     try {
       const cs = await apify('clockworks~tiktok-comments-scraper', {
-        postURLs: vids.slice(0, COMMENT_VIDEOS).map(v => v.url), commentsPerPost: 15 });
+        postURLs: vids.slice(0, COMMENT_VIDEOS).map(v => v.url), commentsPerPost: COMMENTS_EACH });
       for (const c of cs) {
         const v = vids.find(v => v.id === idOf(c.videoWebUrl || c.submittedVideoUrl || ''));
         if (v) v.topComments.push({ u: c.uniqueId || c.user?.uniqueId || 'user', t: c.text || '', l: c.diggCount || 0 });
       }
       vids.forEach(v => v.topComments.sort((a, b) => b.l - a.l));
-    } catch (e) { console.warn('comments skipped:', e.message); }
+    } catch (e) { console.warn("comments skipped:", e.message); }
   }
   return vids;
 }
@@ -59,6 +62,11 @@ async function fromSeed() {
   return out;
 }
 
+if (TOKEN && MIN_MINUTES) {
+  const prev = JSON.parse(await readFile('data/trending.json', 'utf8').catch(() => '{}'));
+  const age = prev.updated && prev.source === 'apify' ? (Date.now() - Date.parse(prev.updated)) / 60000 : Infinity;
+  if (age < MIN_MINUTES) { console.log(`Last fetch ${age.toFixed(0)} min ago (< ${MIN_MINUTES}); skipping.`); process.exit(0); }
+}
 const videos = TOKEN ? await fromApify() : await fromSeed();
 if (!videos.length) { console.error('No videos found; keeping the previous list.'); process.exit(0); }
 await writeFile('data/trending.json', JSON.stringify({
