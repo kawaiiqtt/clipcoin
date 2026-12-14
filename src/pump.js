@@ -50,6 +50,8 @@ async function irysFor(wallet, walletPk, rpc) {
 
 /* ---------- discovery: every Clipcoin launch is tagged on Irys, then checked on-chain ---------- */
 const verified = new Map(); // mint -> { ok, name, symbol, uri }
+// Coins kept off the site (test launches). They still exist on pump.fun; this only hides them here.
+const HIDDEN = new Set(['5skUZxgg9CaoyudSgT8NGG9Vvp4LMaBvpFVxaUYFuQoY']);
 export async function loadPumpCoins(conn) {
   const query = `{ transactions(tags: [{ name: "App-Name", values: ["${APP_TAG}"] }], first: 100, order: DESC) { edges { node { id tags { name value } } } } }`;
   const r = await fetch(`${IRYS}/graphql`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }) });
@@ -57,7 +59,7 @@ export async function loadPumpCoins(conn) {
   const cands = nodes.map(n => {
     const t = Object.fromEntries(n.tags.map(x => [x.name, x.value]));
     return { metaId: n.id, vid: t['Video-Id'], mint: t.Mint };
-  }).filter(c => c.vid && c.mint && /^\d{8,}$/.test(c.vid));
+  }).filter(c => c.vid && c.mint && !HIDDEN.has(c.mint) && /^\d{8,}$/.test(c.vid));
   // Verify: the mint's on-chain metadata must point at this upload (stops anyone tagging a coin that isn't theirs).
   await Promise.all(cands.filter(c => !verified.has(c.mint)).map(async c => {
     try {
