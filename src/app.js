@@ -345,26 +345,22 @@ async function refreshWallet() {
   walletSol = (await conn.getBalance(walletPk)) / LAMPORTS_PER_SOL;
   $('wal').textContent = `${walletPk.toBase58().slice(0, 4)}… · ${walletSol.toFixed(2)} SOL`;
 }
+// Phantom signs first (its security checks need an unsigned transaction); extra signers, like a new coin's mint key, sign after.
+// With no extra signers Phantom sends the transaction itself (signAndSendTransaction), as Phantom recommends.
 async function sendTx(tx, extraSigners = []) {
   tx.feePayer = walletPk;
   const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash('confirmed');
   tx.recentBlockhash = blockhash;
-  if (extraSigners.length) tx.partialSign(...extraSigners);
-  const signed = await wallet.signTransaction(tx);
-  const sig = await conn.sendRawTransaction(signed.serialize(), { skipPreflight: false });
-  await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
-  return sig;
-}
-// Several transactions, approved in one wallet prompt, then sent in order (each waits for the one before).
-async function sendTxs(list) {
-  const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash('confirmed');
-  list.forEach(({ tx, signers = [] }) => { tx.feePayer = walletPk; tx.recentBlockhash = blockhash; if (signers.length) tx.partialSign(...signers); });
-  const signed = await wallet.signAllTransactions(list.map(x => x.tx));
   let sig;
-  for (const t of signed) {
-    sig = await conn.sendRawTransaction(t.serialize(), { skipPreflight: false });
-    await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
+  if (!extraSigners.length && wallet.signAndSendTransaction) {
+    const r = await wallet.signAndSendTransaction(tx);
+    sig = r?.signature ?? r;
+  } else {
+    const signed = await wallet.signTransaction(tx);
+    if (extraSigners.length) signed.partialSign(...extraSigners);
+    sig = await conn.sendRawTransaction(signed.serialize(), { skipPreflight: false });
   }
+  await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
   return sig;
 }
 
@@ -569,7 +565,7 @@ $('lform').onsubmit = async e => {
   const go = $('lgo'); go.disabled = true;
   try {
     const r = await launchPump({ conn, rpc: RPC, wallet, walletPk, video: { id: launchVideo.id, url: launchVideo.url || `https://www.tiktok.com/video/${launchVideo.id}` },
-      form, image: launchImage, sendTx, sendTxs, Keypair, onStep: m => { $('lstep').textContent = m; go.textContent = 'Working…'; } });
+      form, image: launchImage, sendTx, Keypair, onStep: m => { $('lstep').textContent = m; go.textContent = 'Working…'; } });
     $('lstep').textContent = 'Launched. Finding your coin…';
     for (let i = 0; i < 6 && !(pools.get(launchVideo.id)?.kind === 'pump'); i++) { await new Promise(r => setTimeout(r, 2500)); await loadAll(); }
     await refreshWallet();
