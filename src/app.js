@@ -24,6 +24,8 @@ const pools = new Map();  // videoId -> { address, account, baseMint, price, mca
 let poolConfig = null;
 let wallet = null, walletPk = null, walletSol = 0;
 let cur = null, side = 'b', holding = 0;
+let topic = 'all';
+const TOPICS = [['all', 'For you'], ['memes', 'Memes'], ['funny', 'Funny'], ['animals', 'Animals'], ['genz', 'Gen Z'], ['news', 'News'], ['ai', 'AI'], ['crypto', 'Crypto']];
 
 /* ---------- toast ---------- */
 function toast(msg, link) {
@@ -85,14 +87,21 @@ const heart = '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 
 const bub = '<svg viewBox="0 0 24 24"><path d="M12 3C6.5 3 2 6.8 2 11.5c0 2.4 1.2 4.6 3.1 6.1L4 21l4.2-1.9c1.2.4 2.5.6 3.8.6 5.5 0 10-3.8 10-8.5S17.5 3 12 3z"/></svg>';
 const shr = '<svg viewBox="0 0 24 24"><path d="M14 4v4C7 9 4 13 3 19c2.5-3.5 6-5 11-5v4l7-7-7-7z"/></svg>';
 
+function renderTopics() {
+  const have = new Set(videos.map(v => v.topic));
+  $('topics').innerHTML = TOPICS.filter(([k]) => k === 'all' || have.has(k))
+    .map(([k, l]) => `<button data-t="${k}" class="${k === topic ? 'on' : ''}" aria-pressed="${k === topic}">${l}</button>`).join('');
+}
 function renderFeed() {
   const feed = $('feed');
-  if (!videos.length) {
+  renderTopics();
+  const shown = videos.map((v, i) => [v, i]).filter(([v]) => topic === 'all' || v.topic === topic);
+  if (!shown.length) {
     feed.innerHTML = `<section class="empty"><h2>No clips yet</h2><p>The trending list fills in automatically every 30 minutes once the refresh job has a data source. You can launch any TikTok right now: paste its link with <b>Add clip</b> above.</p></section>`;
     return;
   }
-  feed.innerHTML = videos.map((v, i) => `<article class="clip" data-i="${i}">
-    <div class="player" data-id="${esc(v.id)}">${v.cover ? `<img src="${esc(v.cover)}" alt="" referrerpolicy="no-referrer">` : ''}</div>
+  feed.innerHTML = shown.map(([v, i]) => `<article class="clip" data-i="${i}">
+    <div class="player" data-id="${esc(v.id)}">${v.cover ? `<img src="${esc(v.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>
     <div class="rail">
       <a class="rb" href="${esc(v.url || `https://www.tiktok.com/video/${v.id}`)}" target="_blank" rel="noopener" aria-label="Open on TikTok">${heart}<span>${v.likes ? num(v.likes) : 'TikTok'}</span></a>
       <button class="rb" data-a="cm" aria-label="Comments">${bub}<span>${v.comments ? num(v.comments) : '—'}</span></button>
@@ -101,7 +110,8 @@ function renderFeed() {
     <div class="meta"><b>@${esc(v.author || 'tiktok')}</b>${v.caption ? `<p>${esc(v.caption.slice(0, 140))}</p>` : ''}${v.plays ? `<div class="snd">${num(v.plays)} views</div>` : ''}</div>
     <div class="tok"><div class="t"></div><button class="cta" data-a="trade"></button></div>
   </article>`).join('');
-  videos.forEach((v, i) => paintTok(i));
+  shown.forEach(([, i]) => paintTok(i));
+  feed.scrollTop = 0;
   observe();
 }
 
@@ -273,6 +283,7 @@ $('feed').addEventListener('click', async e => {
   if (b.dataset.a === 'share') navigator.clipboard?.writeText(location.href.split('#')[0] + '#' + v.id).then(() => toast('Link copied'), () => toast('Copy not allowed here'));
   if (b.dataset.a === 'trade') { cur = v; side = 'b'; $('amt').value = '0.1'; open(trade); await loadHolding(); paintTrade(); }
 });
+$('topics').onclick = e => { const t = e.target.closest('[data-t]')?.dataset.t; if (t && t !== topic) { topic = t; renderFeed(); } };
 $('scrim').onclick = close; document.querySelectorAll('[data-close]').forEach(b => (b.onclick = close));
 addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 $('amt').oninput = quote;
@@ -287,7 +298,9 @@ $('addf').onsubmit = e => {
   const u = $('link').value.trim(), id = idOf(u);
   if (!id) { $('lerr').textContent = 'Paste the full video link, like tiktok.com/@name/video/123… (open short vm.tiktok links in a browser first to get it)'; return; }
   let i = videos.findIndex(v => v.id === id);
-  if (i < 0) { videos.unshift({ id, url: u, author: (u.match(/@([^/?]+)/) || [])[1] || '', caption: '', plays: 0, likes: 0, comments: 0, shares: 0, topComments: [] }); renderFeed(); i = 0; }
+  topic = 'all';
+  if (i < 0) { videos.unshift({ id, url: u, author: (u.match(/@([^/?]+)/) || [])[1] || '', caption: '', plays: 0, likes: 0, comments: 0, shares: 0, topComments: [] }); i = 0; }
+  renderFeed();
   close(); document.querySelector(`.clip[data-i="${i}"]`)?.scrollIntoView();
 };
 

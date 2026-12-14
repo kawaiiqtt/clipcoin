@@ -2,6 +2,8 @@ name: Refresh trending videos
 on:
   schedule: [{ cron: '*/30 * * * *' }]
   workflow_dispatch:
+    inputs:
+      force: { description: 'Fetch now even if the last fetch was recent', type: boolean, default: true }
 permissions: { contents: write }
 concurrency: { group: trending, cancel-in-progress: false }
 jobs:
@@ -15,10 +17,10 @@ jobs:
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           # Optional repo variables (Settings > Secrets and variables > Actions > Variables) to control Apify spend
-          TRENDING_HASHTAGS: ${{ vars.TRENDING_HASHTAGS }}
+          VIDEOS_PER_TOPIC: ${{ vars.VIDEOS_PER_TOPIC }}
           RESULTS_PER_HASHTAG: ${{ vars.RESULTS_PER_HASHTAG }}
           COMMENT_VIDEOS: ${{ vars.COMMENT_VIDEOS }}
-          MIN_MINUTES_BETWEEN_FETCHES: ${{ vars.MIN_MINUTES_BETWEEN_FETCHES || '1440' }}
+          MIN_MINUTES_BETWEEN_FETCHES: ${{ (inputs.force && '1') || vars.MIN_MINUTES_BETWEEN_FETCHES || '1440' }}
       - name: Commit if changed
         run: |
           git config user.name "clipcoin-bot"

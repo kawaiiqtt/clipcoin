@@ -4,8 +4,22 @@
 import { readFile, writeFile } from 'node:fs/promises';
 
 const TOKEN = process.env.APIFY_TOKEN;
-const HASHTAGS = (process.env.TRENDING_HASHTAGS || 'fyp,viral').split(',').map(s => s.trim()).filter(Boolean);
-const PER_TAG = Number(process.env.RESULTS_PER_HASHTAG || 60);       // Apify bills per result: hashtags x this
+// Topics the feed is about. Each video is fetched by one of these hashtags and tagged with its topic.
+export const TOPICS = {
+  memes:   { label: 'Memes',   tags: ['memes', 'meme', 'brainrot'],                 words: ['meme', 'brainrot', 'skibidi', 'sigma', 'rizz'] },
+  funny:   { label: 'Funny',   tags: ['funny', 'comedy', 'funnyvideos'],            words: ['funny', 'comedy', 'lol', 'lmao', '😂', '🤣', 'prank', 'fail'] },
+  animals: { label: 'Animals', tags: ['cuteanimals', 'funnyanimals', 'cat', 'dog'], words: ['cat', 'dog', 'puppy', 'kitten', 'animal', 'pet', 'capybara', 'hamster'] },
+  genz:    { label: 'Gen Z',   tags: ['genz', 'trend', 'relatable'],                words: ['genz', 'gen z', 'relatable', 'pov', 'slang', 'tiktok trend'] },
+  news:    { label: 'News',    tags: ['news', 'breakingnews', 'worldnews'],         words: ['news', 'breaking', 'update', 'report'] },
+  ai:      { label: 'AI',      tags: ['ainews', 'artificialintelligence', 'chatgpt'], words: [' ai ', '#ai', 'chatgpt', 'openai', 'claude', 'gemini', 'artificial intelligence', 'llm'] },
+  crypto:  { label: 'Crypto',  tags: ['crypto', 'bitcoin', 'memecoin'],             words: ['crypto', 'bitcoin', 'btc', 'solana', 'memecoin', 'ethereum', 'eth', 'web3'] },
+};
+// Personal-life content is left out of the feed.
+const PERSONAL = ['grwm', 'getreadywithme', 'dayinmylife', 'day in my life', 'ditl', 'vlog', 'storytime', 'story time', 'mylife',
+  'relationship', 'boyfriend', 'girlfriend', 'husband', 'wife', 'pregnan', 'wedding', 'breakup', 'divorce', 'momlife', 'dadlife',
+  'mom life', '#baby', '#child', '#kids', 'toddler', 'routine', 'ootd', 'outfit', 'makeup', 'skincare', 'family', 'my baby', 'gender reveal', 'funeral', 'rip '];
+const PER_TAG = Number(process.env.RESULTS_PER_HASHTAG || 15);       // Apify bills per result: hashtags x this
+const PER_TOPIC = Number(process.env.VIDEOS_PER_TOPIC || 15);        // how many of each topic make the feed
 const COMMENT_VIDEOS = Number(process.env.COMMENT_VIDEOS || 10);       // videos that get top comments
 const COMMENTS_EACH = Number(process.env.COMMENTS_PER_VIDEO || 10);
 const MIN_MINUTES = Number(process.env.MIN_MINUTES_BETWEEN_FETCHES || 0); // skip runs that come too soon, to save credits
@@ -29,9 +43,35 @@ export function rank(vids, now = Date.now()) {
   return vids;
 }
 
+export function topicOf(v) {
+  const hit = Object.entries(TOPICS).find(([, t]) => t.tags.includes(v.searchTag));
+  if (hit) return hit[0];
+  const text = ` ${v.caption} ${(v.tags || []).map(t => '#' + t).join(' ')} `.toLowerCase();
+  const scored = Object.entries(TOPICS).map(([k, t]) => [k, t.words.filter(w => text.includes(w)).length]).sort((a, b) => b[1] - a[1]);
+  return scored[0][1] ? scored[0][0] : null;
+}
+export function isPersonal(v) {
+  const text = ` ${v.caption} ${(v.tags || []).join(' ')} `.toLowerCase();
+  return PERSONAL.some(w => text.includes(w));
+}
+// Keep only on-topic, non-personal clips; take the fastest-rising few of each topic; interleave so the feed mixes topics.
+export function curate(vids) {
+  const byTopic = {};
+  for (const v of vids) {
+    if (isPersonal(v)) continue;
+    const t = topicOf(v); if (!t) continue;
+    v.topic = t; (byTopic[t] ||= []).push(v);
+  }
+  const lists = Object.keys(TOPICS).map(t => rank(byTopic[t] || []).slice(0, PER_TOPIC));
+  const out = [];
+  for (let i = 0; lists.some(l => i < l.length); i++) for (const l of lists) if (l[i]) out.push(l[i]);
+  out.forEach(v => { delete v.tags; delete v.searchTag; });
+  return out.slice(0, 100);
+}
+
 async function fromApify() {
   const items = await apify('clockworks~tiktok-scraper', {
-    hashtags: HASHTAGS, resultsPerPage: PER_TAG, shouldDownloadVideos: false, shouldDownloadCovers: false });
+    hashtags: Object.values(TOPICS).flatMap(t => t.tags), resultsPerPage: PER_TAG, shouldDownloadVideos: false, shouldDownloadCovers: false });
   const seen = new Set();
   const vids = items.map(v => ({
     id: String(v.id || idOf(v.webVideoUrl) || ''),
@@ -41,10 +81,11 @@ async function fromApify() {
     cover: v.videoMeta?.coverUrl || '',
     music: v.musicMeta?.musicName || '',
     plays: v.playCount || 0, likes: v.diggCount || 0, comments: v.commentCount || 0, shares: v.shareCount || 0,
-    created: v.createTimeISO || null, topComments: [] }))
+    created: v.createTimeISO || null, tags: (v.hashtags || []).map(h => (h.name || h).toString().toLowerCase()),
+    searchTag: (v.searchHashtag?.name || v.input || '').toString().replace('#', '').toLowerCase(), topComments: [] }))
     .filter(v => v.id && !seen.has(v.id) && seen.add(v.id));
-  rank(vids);
-  vids.splice(100);
+  const picked = curate(vids);
+  vids.length = 0; vids.push(...picked);
   if (COMMENT_VIDEOS > 0) {
     try {
       const cs = await apify('clockworks~tiktok-comments-scraper', {
@@ -80,11 +121,14 @@ if (TOKEN && MIN_MINUTES) {
   if (age < MIN_MINUTES) { console.log(`Last fetch ${age.toFixed(0)} min ago (< ${MIN_MINUTES}); skipping.`); process.exit(0); }
 }
 if (process.argv[2] === '--rerank') {
-  const d = JSON.parse(await readFile('data/trending.json', 'utf8')); rank(d.videos);
+  const d = JSON.parse(await readFile('data/trending.json', 'utf8')); d.videos = curate(d.videos);
   await writeFile('data/trending.json', JSON.stringify(d, null, 1)); console.log('re-ranked', d.videos.length); process.exit(0);
 }
+const isMain = import.meta.url === `file://${process.argv[1]}`;
+if (!isMain) { /* imported for tests */ } else {
 const videos = TOKEN ? await fromApify() : await fromSeed();
 if (!videos.length) { console.error('No videos found; keeping the previous list.'); process.exit(0); }
 await writeFile('data/trending.json', JSON.stringify({
   updated: new Date().toISOString(), source: TOKEN ? 'apify' : 'seed', videos }, null, 1));
 console.log(`Wrote ${videos.length} videos`);
+}

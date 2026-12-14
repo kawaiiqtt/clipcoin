@@ -21,6 +21,10 @@ header>*{pointer-events:auto}
 header h1{font:700 20px/1.05 'Space Grotesk',sans-serif;margin:0;flex:1}
 header small{display:block;font:400 13px Inter;color:var(--dim);margin-top:2px}
 .hb{background:#ffffff1f;border-radius:999px;padding:8px 12px;font-weight:600;font-size:14px;min-height:40px;white-space:nowrap}
+#topics{position:absolute;top:66px;left:0;right:0;z-index:5;display:flex;gap:6px;overflow-x:auto;padding:0 12px 6px;scrollbar-width:none}
+#topics::-webkit-scrollbar{display:none}
+#topics button{flex:none;background:#0009;border:1px solid #ffffff2e;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;min-height:36px;color:#ddd}
+#topics button.on{background:#fff;color:#000;border-color:#fff}
 #feed{flex:1;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none}
 #feed::-webkit-scrollbar{display:none}
 .clip{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#111}
@@ -68,17 +72,18 @@ label{font-size:13px;color:var(--dim)}
 #trades div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
 .cm div{padding:10px 0;border-top:1px solid var(--line);font-size:15px}
 .cm b{font-size:13px;color:var(--dim);display:block}.cm small,.muted{color:var(--dim);font-size:13px}
-#toast{position:absolute;top:72px;left:12px;right:12px;margin:auto;width:fit-content;max-width:calc(100% - 24px);background:#fff;color:#000;padding:10px 16px;border-radius:14px;font-weight:600;font-size:14px;z-index:20}
+#toast{position:absolute;top:112px;left:12px;right:12px;margin:auto;width:fit-content;max-width:calc(100% - 24px);background:#fff;color:#000;padding:10px 16px;border-radius:14px;font-weight:600;font-size:14px;z-index:20}
 #toast a{color:#0057ff}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
-    <h1>Clipcoin<small><span id="net">Solana devnet · test SOL only</span> · <span id="upd">trending</span></small></h1>
+    <h1>Clipcoin<small><span id="net">Devnet</span> · <span id="upd">trending</span></small></h1>
     <button class="hb" id="addbtn">Add clip</button>
     <button class="hb" id="wal">Connect wallet</button>
   </header>
+  <nav id="topics" aria-label="Topics"></nav>
   <main id="feed" aria-label="Video feed"><section class="empty"><h2>Loading clips…</h2></section></main>
   <div class="scrim" id="scrim"></div>
   <section class="sheet" id="trade" aria-label="Trade">
