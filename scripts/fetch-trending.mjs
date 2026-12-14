@@ -12,8 +12,8 @@ const MIN_MINUTES = Number(process.env.MIN_MINUTES_BETWEEN_FETCHES || 0); // ski
 const idOf = u => (String(u).match(/\/video\/(\d+)/) || [])[1];
 
 async function apify(actor, input) {
-  const r = await fetch(`https://api.apify.com/v2/acts/${actor}/run-sync-get-dataset-items?token=${TOKEN}&timeout=280`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) });
+  const r = await fetch(`https://api.apify.com/v2/acts/${actor}/run-sync-get-dataset-items?timeout=280`, {
+    method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(input) });
   if (!r.ok) throw new Error(`${actor}: HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
   return r.json();
 }
