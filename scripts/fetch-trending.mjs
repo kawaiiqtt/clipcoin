@@ -18,6 +18,17 @@ async function apify(actor, input) {
   return r.json();
 }
 
+// Trending = fast-rising, not most-viewed-ever: views per hour since posting.
+// Clips older than MAX_AGE_DAYS only fill in if there are not enough fresh ones.
+const MAX_AGE_DAYS = Number(process.env.MAX_AGE_DAYS || 30);
+export function rank(vids, now = Date.now()) {
+  const hours = v => v.created ? Math.max(6, (now - Date.parse(v.created)) / 36e5) : 24 * 365;
+  vids.forEach(v => { v.score = Math.round(v.plays / hours(v)); v.fresh = hours(v) <= MAX_AGE_DAYS * 24; });
+  vids.sort((a, b) => (b.fresh - a.fresh) || (b.score - a.score));
+  vids.forEach(v => delete v.fresh);
+  return vids;
+}
+
 async function fromApify() {
   const items = await apify('clockworks~tiktok-scraper', {
     hashtags: HASHTAGS, resultsPerPage: PER_TAG, shouldDownloadVideos: false, shouldDownloadCovers: false });
@@ -31,8 +42,9 @@ async function fromApify() {
     music: v.musicMeta?.musicName || '',
     plays: v.playCount || 0, likes: v.diggCount || 0, comments: v.commentCount || 0, shares: v.shareCount || 0,
     created: v.createTimeISO || null, topComments: [] }))
-    .filter(v => v.id && !seen.has(v.id) && seen.add(v.id))
-    .sort((a, b) => b.plays - a.plays).slice(0, 100);
+    .filter(v => v.id && !seen.has(v.id) && seen.add(v.id));
+  rank(vids);
+  vids.splice(100);
   if (COMMENT_VIDEOS > 0) {
     try {
       const cs = await apify('clockworks~tiktok-comments-scraper', {
@@ -66,6 +78,10 @@ if (TOKEN && MIN_MINUTES) {
   const prev = JSON.parse(await readFile('data/trending.json', 'utf8').catch(() => '{}'));
   const age = prev.updated && prev.source === 'apify' ? (Date.now() - Date.parse(prev.updated)) / 60000 : Infinity;
   if (age < MIN_MINUTES) { console.log(`Last fetch ${age.toFixed(0)} min ago (< ${MIN_MINUTES}); skipping.`); process.exit(0); }
+}
+if (process.argv[2] === '--rerank') {
+  const d = JSON.parse(await readFile('data/trending.json', 'utf8')); rank(d.videos);
+  await writeFile('data/trending.json', JSON.stringify(d, null, 1)); console.log('re-ranked', d.videos.length); process.exit(0);
 }
 const videos = TOKEN ? await fromApify() : await fromSeed();
 if (!videos.length) { console.error('No videos found; keeping the previous list.'); process.exit(0); }
