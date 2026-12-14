@@ -14,7 +14,11 @@ let conn = new Connection(RPC, 'confirmed');
 async function loadRpc() {
   try {
     const r = (await (await fetch(`rpc.json?t=${Date.now()}`, { cache: 'no-store' })).json()).rpc?.trim();
-    if (r && /^https:\/\//.test(r)) { RPC = r; conn = new Connection(RPC, 'confirmed'); initPump(conn); return true; }
+    if (r && /^https:\/\//.test(r)) {
+      const c = new Connection(r, 'confirmed');
+      await c.getSlot();                                 // make sure the provider accepts this site before switching
+      RPC = r; conn = c; initPump(conn); return true;
+    }
   } catch {}
   console.warn('Clipcoin: no RPC set in rpc.json, using the public mainnet RPC (rate-limited).');
   return false;
@@ -66,7 +70,7 @@ let trendingStamp = '';
 async function fetchTrending() {
   // the time query skips GitHub's 10-minute cache, so a new list shows up as soon as it's published
   const d = await (await fetch(`data/trending.json?t=${Date.now()}`, { cache: 'no-store' })).json();
-  if (d.updated) $('upd').textContent = 'updated ' + new Date(d.updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (d.updated) $('upd').textContent = 'Updated ' + new Date(d.updated).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return d;
 }
 async function loadTrending() {
@@ -633,9 +637,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 
 /* ---------- start ---------- */
 (async () => {
-  $('net').textContent = (await loadRpc()) ? 'Mainnet' : 'Mainnet · public RPC';
+  await loadRpc();
   videos = await loadTrending();
-  try { await loadAll(); } catch (e) { console.error(e); $('net').textContent = 'Solana unreachable'; }
+  try { await loadAll(); } catch (e) { console.error(e); toast('Solana is not responding right now. Prices will update when it is back.'); }
   renderFeed();
   // shared link: ?v=<id> (or the older #<id>) opens on that clip, even if it isn't in today's feed
   const h = new URLSearchParams(location.search).get('v') || location.hash.slice(1);
