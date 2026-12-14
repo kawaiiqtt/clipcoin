@@ -242,10 +242,23 @@ function onPlayerError(frame, d) {
     markUnavailable(frame, 'error ' + (st.type || 'unknown'), PERMANENT.test(st.type || ''));
   }, 800);
 }
+// While TikTok's player loads (or sits on its white "Please wait..." security check) our cover shows the
+// thumbnail and a spinner. No "ready" within 10 s: offer "tap to try again" instead of dropping the clip,
+// since TikTok's check can stall every clip at once. Real player errors still skip a clip (onPlayerError).
 function watchdog(frame) {
-  // No "ready" from the player within 12 s means it is showing TikTok's "Video currently unavailable" page.
-  setTimeout(() => { if (playerTalks && frame.isConnected && !readyFrames.has(frame) && !playingFrames.has(frame) && navigator.onLine) markUnavailable(frame, 'no ready'); }, 12000);
+  const pl = frame.closest('.player');
+  pl?.classList.add('loading'); pl?.classList.remove('slow');
+  setTimeout(() => {
+    if (!frame.isConnected || readyFrames.has(frame) || playingFrames.has(frame)) return;
+    if (!playerTalks) { pl.classList.remove('loading'); return; }    // this browser never reports ready: show the player as is
+    pl.classList.add('slow');
+  }, 10000);
 }
+function retryPlayer(frame) {
+  frame.src = frame.src.replace(/&retry=\d+/, '') + `&retry=${Date.now()}`;
+  watchdog(frame);
+}
+function playerUp(frame) { frame.closest('.player')?.classList.remove('loading', 'slow'); }
 addEventListener('message', e => {
   if (e.origin !== 'https://www.tiktok.com') return;
   let d = e.data; if (typeof d === 'string') { try { d = JSON.parse(d); } catch { return; } }
@@ -253,8 +266,8 @@ addEventListener('message', e => {
   const frame = [...document.querySelectorAll('.player iframe')].find(f => f.contentWindow === e.source);
   if (new URLSearchParams(location.search).has('debug')) console.log('tiktok player', d.type, d.value);
   if (!frame) return;
-  if (d.type === 'onPlayerReady') { playerTalks = true; readyFrames.add(frame); if (frame === active) startPlayback(frame); }
-  if (d.type === 'onStateChange' && d.value === 1 || d.type === 'onCurrentTime') playingFrames.add(frame);
+  if (d.type === 'onPlayerReady') { playerTalks = true; readyFrames.add(frame); playerUp(frame); if (frame === active) startPlayback(frame); }
+  if (d.type === 'onStateChange' && d.value === 1 || d.type === 'onCurrentTime') { playingFrames.add(frame); playerUp(frame); }
   // paused for any reason: cover TikTok's 'watch more on TikTok' screen with our own paused look
   if (d.type === 'onStateChange' && (d.value === 1 || d.value === 2)) frame.closest('.player')?.classList.toggle('paused', d.value === 2);
   if (d.type === 'onError' || d.type === 'onPlayerError') onPlayerError(frame, d);
@@ -276,7 +289,7 @@ function observe() {
       active = f; startPlayback(f);
     } else {
       const f = pl.querySelector('iframe');
-      if (f) { if (f === active) active = null; f.remove(); pl.classList.remove('paused'); }
+      if (f) { if (f === active) active = null; f.remove(); pl.classList.remove('paused', 'loading', 'slow'); }
     }
   }), { threshold: [0, 0.6] });
   document.querySelectorAll('.clip').forEach(c => io.observe(c));
@@ -526,6 +539,8 @@ $('feed').addEventListener('click', async e => {
   // Taps on the video land on our shield, never on TikTok's player (whose buttons and links open TikTok).
   if (b.dataset.a === 'tap') {
     const pl = b.closest('.player'), f = pl.querySelector('iframe'); if (!f) return;
+    if (pl.classList.contains('slow')) { if (!soundOn) { soundOn = true; paintSound(); } retryPlayer(f); return; }
+    if (pl.classList.contains('loading')) { if (!soundOn) { soundOn = true; paintSound(); } return; }
     if (!soundOn) { soundOn = true; paintSound(); tell(f, 'unMute'); tell(f, 'play'); pl.classList.remove('paused'); return; }
     const pause = !pl.classList.contains('paused');
     tell(f, pause ? 'pause' : 'play'); pl.classList.toggle('paused', pause);
