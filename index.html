@@ -23,7 +23,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 #app{overflow:clip;position:relative;width:100%;max-width:460px;height:100%;display:flex;flex-direction:column;background:#000}
 header{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:8px;padding:12px 12px 24px 16px;background:linear-gradient(#000d,#0000);pointer-events:none}
 header>*{pointer-events:auto}
-header h1{font:700 20px/1.05 'Space Grotesk',sans-serif;margin:0;flex:1;display:flex;align-items:center;gap:8px;min-width:0}header .logo{flex:none;display:block}header .brand{display:block;min-width:0}header .brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header h1{font:700 20px/1.05 'Space Grotesk',sans-serif;margin:0;flex:1;display:flex;align-items:center;gap:8px;min-width:0}header .logo{flex:none;display:block}header .brand{display:block;min-width:0}header .brand small[hidden]{display:none}header .brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header small{display:block;font:400 13px Inter;color:var(--dim);margin-top:2px}
 .hb{background:#ffffff1f;border-radius:999px;padding:8px 12px;font-weight:600;font-size:14px;min-height:40px;white-space:nowrap}
 #topics{position:absolute;top:66px;left:0;right:0;z-index:5;display:flex;gap:6px;overflow-x:auto;padding:0 12px 6px;scrollbar-width:none}
@@ -111,7 +111,7 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
 <body>
 <div id="app">
   <header>
-    <h1><img class="logo" src="img/logo.svg" alt="" width="34" height="34"><span class="brand">Clipcoin<small><span id="net" hidden></span><span id="upd">trending</span></small></span></h1>
+    <h1><img class="logo" src="img/logo.svg" alt="" width="34" height="34"><span class="brand">Clipcoin<small hidden><span id="net"></span><span id="upd"></span></small></span></h1>
     <button class="hb" id="addbtn">Add clip</button>
     <button class="hb" id="wal">Connect wallet</button>
   </header>
@@ -171,6 +171,6 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
   </section>
   <div id="toast" hidden></div>
 </div>
-<script src="app.js?v=f7041511d0"></script>
+<script src="app.js?v=639a31611e"></script>
 </body>
 </html>

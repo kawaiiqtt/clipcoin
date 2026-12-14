@@ -1,7 +1,7 @@
 // Builds data/trending.json: the top 100 TikTok videos with stats and top comments.
 // Source 1 (best): Apify TikTok scrapers, when the APIFY_TOKEN secret is set.
 // Source 2 (no key): video links listed in data/seed.txt, filled in with TikTok's public oEmbed.
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir, unlink, access } from 'node:fs/promises';
 
 const TOKEN = process.env.APIFY_TOKEN;
 // Topics the feed is about. Each video is fetched by one of these hashtags and tagged with its topic.
@@ -220,19 +220,44 @@ async function fromSeed() {
   return out;
 }
 
-if (TOKEN && MIN_MINUTES) {
+// Thumbnails are saved into the site (data/covers/<id>.jpg): TikTok's links expire after ~2 days, and the
+// launch form needs same-site images to turn a thumbnail into the coin's photo.
+export async function saveCovers(videos) {
+  await mkdir('data/covers', { recursive: true });
+  let saved = 0;
+  for (const v of videos) {
+    const file = `data/covers/${v.id}.jpg`;
+    if (await access(file).then(() => true, () => false)) { v.localCover = file; continue; }
+    if (!/^https?:/.test(v.cover || '')) continue;
+    try {
+      const r = await fetch(v.cover, { headers: { 'user-agent': 'Mozilla/5.0', referer: 'https://www.tiktok.com/' } });
+      if (!r.ok || !/^image\//.test(r.headers.get('content-type') || '')) continue;
+      await writeFile(file, Buffer.from(await r.arrayBuffer())); v.localCover = file; saved++;
+    } catch {}
+  }
+  const keep = new Set(videos.map(v => `${v.id}.jpg`));
+  for (const f of await readdir('data/covers')) if (!keep.has(f)) await unlink(`data/covers/${f}`).catch(() => {});
+  console.log(`thumbnails: ${saved} new, ${videos.filter(v => v.localCover).length} of ${videos.length} saved`);
+}
+
+const isMain = import.meta.url === `file://${process.argv[1]}`;
+if (isMain && TOKEN && MIN_MINUTES) {
   const prev = JSON.parse(await readFile('data/trending.json', 'utf8').catch(() => '{}'));
   const age = prev.updated && prev.source === 'apify' ? (Date.now() - Date.parse(prev.updated)) / 60000 : Infinity;
-  if (age < MIN_MINUTES) { console.log(`Last fetch ${age.toFixed(0)} min ago (< ${MIN_MINUTES}); skipping.`); process.exit(0); }
+  if (age < MIN_MINUTES) {
+    console.log(`Last fetch ${age.toFixed(0)} min ago (< ${MIN_MINUTES}); skipping the fetch, checking thumbnails.`);
+    if (prev.videos?.some(v => !v.localCover)) { await saveCovers(prev.videos); await writeFile('data/trending.json', JSON.stringify(prev, null, 1)); }
+    process.exit(0);
+  }
 }
 if (process.argv[2] === '--rerank') {
   const d = JSON.parse(await readFile('data/trending.json', 'utf8')); d.videos = curate(d.videos);
   await writeFile('data/trending.json', JSON.stringify(d, null, 1)); console.log('re-ranked', d.videos.length); process.exit(0);
 }
-const isMain = import.meta.url === `file://${process.argv[1]}`;
 if (!isMain) { /* imported for tests */ } else {
 const videos = TOKEN ? await fromApify() : await fromSeed();
 if (!videos.length) { console.error('No videos found; keeping the previous list.'); process.exit(0); }
+await saveCovers(videos);
 await writeFile('data/trending.json', JSON.stringify({
   updated: new Date().toISOString(), source: TOKEN ? 'apify' : 'seed', videos }, null, 1));
 console.log(`Wrote ${videos.length} videos`);

@@ -165,7 +165,7 @@ function renderTopics() {
 }
 function clipHTML(v, i) {
   return `<article class="clip" data-i="${i}">
-    <div class="player" data-id="${esc(v.id)}">${v.cover ? `<img src="${esc(v.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<button class="shield" data-a="tap" aria-label="Play or pause"></button></div>
+    <div class="player" data-id="${esc(v.id)}">${v.localCover || v.cover ? `<img src="${esc(v.localCover || v.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<button class="shield" data-a="tap" aria-label="Play or pause"></button></div>
     <div class="meta">
       <div class="who"><b>@${esc(v.author || 'tiktok')}</b>${v.caption ? `<p>${esc(v.caption.slice(0, 160))}</p>` : ''}</div>
       ${v.topComments?.[0] ? `<button class="peek" data-a="cm"><b>${esc(v.topComments[0].u)}</b> ${esc(v.topComments[0].t.slice(0, 120))}</button>` : ''}
@@ -454,6 +454,22 @@ async function execute() {
 
 /* ---------- launch sheet (pump.fun style) ---------- */
 let launchImage = null, launchVideo = null;
+// The coin's photo: the clip's own thumbnail, cropped square (pump.fun shows coins square).
+// Saved thumbnails are on this site; a TikTok link only works if TikTok allows the browser to read it.
+async function thumbImage(v) {
+  for (const src of [v.localCover, v.cover].filter(Boolean)) {
+    try {
+      const blob = await (await fetch(src, { mode: 'cors', referrerPolicy: 'no-referrer' })).blob();
+      if (!/^image\//.test(blob.type)) continue;
+      const img = await createImageBitmap(blob);
+      const s = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = 512;
+      // tall thumbnails: take the square a little above the middle, where faces and subjects usually are
+      c.getContext('2d').drawImage(img, (img.width - s) / 2, Math.max(0, (img.height - s) * 0.4), s, s, 0, 0, 512, 512);
+      return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+    } catch {}
+  }
+  return null;
+}
 async function setLaunchImage(blob) {
   launchImage = blob;
   const u = URL.createObjectURL(blob); $('limg').style.backgroundImage = `url("${u}")`; $('limg').classList.add('has');
@@ -478,7 +494,7 @@ async function fillLaunch(v) {
   $('lx').value = ''; $('ltg').value = ''; $('lbuy').value = '0.01'; $('lfile').value = '';
   $('lvid').textContent = v.author ? `From @${v.author}'s TikTok` : 'From this TikTok';
   $('lstep').textContent = ''; $('lgo').disabled = false; $('lgo').textContent = walletPk ? 'Launch coin' : 'Connect wallet';
-  await setLaunchImage(await defaultImage(name, v.author));
+  await setLaunchImage(await thumbImage(v) || await defaultImage(name, v.author));
 }
 // Put a pasted clip at the top of the feed (or find it there) and return it.
 function addPasted(u, id) {
