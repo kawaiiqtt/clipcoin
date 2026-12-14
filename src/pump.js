@@ -51,7 +51,7 @@ async function irysFor(wallet, walletPk, rpc) {
 /* ---------- discovery: every Clipcoin launch is tagged on Irys, then checked on-chain ---------- */
 const verified = new Map(); // mint -> { ok, name, symbol, uri }
 // Coins kept off the site (test launches). They still exist on pump.fun; this only hides them here.
-const HIDDEN = new Set(['5skUZxgg9CaoyudSgT8NGG9Vvp4LMaBvpFVxaUYFuQoY']);
+const HIDDEN = new Set(['5skUZxgg9CaoyudSgT8NGG9Vvp4LMaBvpFVxaUYFuQoY', '59JgAbDtibaEgZNRTdVmZi24CVtqp7BjpELbXXNrbDEj', '8VeB8Lo6KzS5KdYF6pxEiXEM6qB6ZeK63U8AqeNQeCuf']);
 export async function loadPumpCoins(conn) {
   const query = `{ transactions(tags: [{ name: "App-Name", values: ["${APP_TAG}"] }], first: 100, order: DESC) { edges { node { id tags { name value } } } } }`;
   const r = await fetch(`${IRYS}/graphql`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }) });
