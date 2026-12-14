@@ -20,7 +20,7 @@ console.log('launch', await send(launch, [mint]));
 
 const pool = await dbc.state.getPoolByBaseMint(mint.publicKey);
 const cfg = await dbc.state.getPoolConfig(CONFIG);
-console.log('pool', pool.publicKey.toBase58(), 'price', getPriceFromSqrtPrice(pool.account.sqrtPrice, 6, 9).toString(), 'quoteReserve', pool.account.quoteReserve.toString());
+console.log('pool', pool.publicKey.toBase58(), 'price', getPriceFromSqrtPrice(pool.account.poolState.sqrtPrice, 6, 9).toString(), 'quoteReserve', pool.account.poolState.quoteReserve.toString());
 
 for (const sell of [false, true]) {
   const fresh = await dbc.state.getPool(pool.publicKey);

@@ -59,20 +59,20 @@ async function loadPools() {
   const list = await dbc.state.getPoolsByConfig(CONFIG);
   const metas = [];
   for (let i = 0; i < list.length; i += 100)
-    metas.push(...await conn.getMultipleAccountsInfo(list.slice(i, i + 100).map(p => metadataPda(p.account.baseMint))));
+    metas.push(...await conn.getMultipleAccountsInfo(list.slice(i, i + 100).map(p => metadataPda(p.account.poolState.baseMint))));
   list.forEach((p, i) => {
     if (!metas[i]) return;
     const m = parseMeta(metas[i].data);
     const vid = m.name.startsWith(NAME_PREFIX) ? m.name.slice(NAME_PREFIX.length).trim() : idOf(m.uri);
-    if (!vid) return;
-    const price = Number(getPriceFromSqrtPrice(p.account.sqrtPrice, BASE_DEC, 9));
-    const raised = Number(p.account.quoteReserve) / LAMPORTS_PER_SOL;
+    if (!vid || m.symbol === 'TEST') return; // skip setup test tokens
+    const price = Number(getPriceFromSqrtPrice(p.account.poolState.sqrtPrice, BASE_DEC, 9));
+    const raised = Number(p.account.poolState.quoteReserve) / LAMPORTS_PER_SOL;
     const target = Number(poolConfig.migrationQuoteThreshold) / LAMPORTS_PER_SOL;
     const prev = pools.get(vid);
     // if two pools exist for one clip, keep the one with more SOL in it
     if (prev && prev.address.toBase58() !== p.publicKey.toBase58() && prev.raised > raised) return;
-    pools.set(vid, { address: p.publicKey, account: p.account, baseMint: p.account.baseMint, symbol: m.symbol, uri: m.uri,
-      price, mcap: price * SUPPLY, raised, progress: Math.min(1, raised / target), migrated: !!p.account.isMigrated });
+    pools.set(vid, { address: p.publicKey, account: p.account, baseMint: p.account.poolState.baseMint, symbol: m.symbol, uri: m.uri,
+      price, mcap: price * SUPPLY, raised, progress: Math.min(1, raised / target), migrated: !!p.account.poolState.isMigrated });
     if (!videos.some(v => v.id === vid)) {
       const a = (m.uri.match(/@([^/]+)/) || [])[1] || '';
       videos.push({ id: vid, url: m.uri, author: a, caption: '', plays: 0, likes: 0, comments: 0, shares: 0, topComments: [], onchainOnly: true });

@@ -22,7 +22,7 @@ if (await conn.getBalance(admin.publicKey) < 0.2 * LAMPORTS_PER_SOL) {
 console.log('balance', (await conn.getBalance(admin.publicKey)) / LAMPORTS_PER_SOL, 'SOL');
 
 const curve = buildCurveWithMarketCap({
-  token: { tokenType: TokenType.SPL, tokenBaseDecimal: TokenDecimal.SIX, tokenQuoteDecimal: TokenDecimal.NINE,
+  token: { tokenType: TokenType.SPLToken, tokenBaseDecimal: TokenDecimal.SIX, tokenQuoteDecimal: TokenDecimal.NINE,
     tokenAuthorityOption: TokenAuthorityOption.Immutable, totalTokenSupply: 1_000_000_000, leftover: 0 },
   fee: { baseFeeParams: { baseFeeMode: BaseFeeMode.FeeSchedulerLinear,
       feeSchedulerParam: { startingFeeBps: 100, endingFeeBps: 100, numberOfPeriod: 0, totalDuration: 0 } },
