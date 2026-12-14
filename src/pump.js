@@ -92,7 +92,9 @@ export async function launchPump({ conn, rpc, wallet, walletPk, video, form, ima
     showName: true, createdOn: 'Clipcoin', twitter: form.twitter || undefined, telegram: form.telegram || undefined, website: form.website || video.url, video: video.url });
   const need = (await irys.getPrice(imgBytes.length)).plus(await irys.getPrice(Buffer.byteLength(draft) + 64));
   const have = await irys.getBalance();
-  if (have.lt(need)) { onStep('Approve a tiny storage payment for the image and details…'); await irys.fund(need.minus(have).multipliedBy(1.5).integerValue()); }
+  // Top up enough for ~50 launches at once (about 0.0005 SOL), so later launches skip this slow step entirely.
+  if (have.lt(need)) { onStep('One-time storage top-up (about 0.0005 SOL): approve it, then wait ~30 s for it to confirm…');
+    await irys.fund(need.constructor.max(need.multipliedBy(50), 500000).integerValue()); }
   onStep('Sign to upload the image…');
   const img = await irys.upload(imgBytes, { tags: [{ name: 'Content-Type', value: image.type || 'image/png' }, { name: 'App-Name', value: `${APP_TAG}-image` }] });
   const meta = JSON.stringify({ ...JSON.parse(draft), image: direct(img.id) });
