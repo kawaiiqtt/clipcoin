@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <meta name="theme-color" content="#07070b">
 <meta property="og:image" content="img/icon-512.png">
-<meta name="description" content="A TikTok feed where every clip trades like a Solana memecoin. Runs on Solana devnet with test SOL.">
+<meta name="description" content="A TikTok feed where every clip trades like a Solana memecoin on pump.fun.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -111,7 +111,7 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
 <body>
 <div id="app">
   <header>
-    <h1><img class="logo" src="img/logo.svg" alt="" width="34" height="34"><span class="brand">Clipcoin<small><span id="net">Devnet</span> · <span id="upd">trending</span></small></span></h1>
+    <h1><img class="logo" src="img/logo.svg" alt="" width="34" height="34"><span class="brand">Clipcoin<small><span id="net">Mainnet</span> · <span id="upd">trending</span></small></span></h1>
     <button class="hb" id="addbtn">Add clip</button>
     <button class="hb" id="wal">Connect wallet</button>
   </header>
@@ -129,7 +129,7 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
     <div class="q" id="quote"></div>
     <button class="go b" id="go">Buy</button>
     <p class="small" id="pl"></p>
-    <p class="small">Real transactions on Solana devnet, through Meteora's bonding-curve program. Devnet SOL has no value; get some free at <a href="https://faucet.solana.com" target="_blank" rel="noopener">faucet.solana.com</a> and switch your wallet to devnet.</p>
+    <p class="small">Real transactions on Solana mainnet through pump.fun, paid in SOL.</p>
     <div id="trades"></div>
   </section>
   <section class="sheet" id="cmts" aria-label="Comments">
@@ -162,8 +162,8 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
         <div class="srow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.9 4.3 18.7 19.5c-.2 1-.9 1.3-1.7.8l-4.8-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.9 8.9-8c.4-.3-.1-.5-.6-.2L6.6 13.3 1.9 11.8c-1-.3-1-1 .2-1.5L20.6 3.2c.9-.3 1.6.2 1.3 1.1z"/></svg>
           <div class="sbody"><label class="slabel" for="ltg">Telegram <em>optional</em></label><input id="ltg" class="in" type="url" placeholder="https://t.me/…"></div></div>
       </fieldset>
-      <label for="lbuy">Your first buy (devnet SOL)</label><input id="lbuy" class="in" type="number" min="0.001" step="any" value="0.05" inputmode="decimal">
-      <p class="small">Your wallet asks you to approve a few times: a tiny storage payment, two signatures to upload the photo and details, then the launch. Devnet only: free test SOL from <a href="https://faucet.solana.com" target="_blank" rel="noopener">faucet.solana.com</a>.</p>
+      <label for="lbuy">Your first buy (SOL)</label><input id="lbuy" class="in" type="number" min="0.001" step="any" value="0.01" inputmode="decimal">
+      <p class="small">Your wallet asks you to approve a few times: a tiny storage payment, two signatures to upload the photo and details, then the launch. Launching costs about 0.02 SOL plus your first buy.</p>
       <p class="q" id="lstep" aria-live="polite"></p>
       <button class="go b" id="lgo" type="submit">Launch coin</button>
       <button class="go ghost" id="lfeed" type="button" hidden>Just add to feed, don't launch</button>
@@ -171,6 +171,6 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
   </section>
   <div id="toast" hidden></div>
 </div>
-<script src="app.js?v=c0147a854b"></script>
+<script src="app.js?v=74c8d09321"></script>
 </body>
 </html>

@@ -1,5 +1,3 @@
 {
- "cluster": "devnet",
- "config": "Bo1NjiyVpan6bPxiCZM8twyxejNGtTi7aAcT8wzKorHs",
- "createdTx": "4NrBK8ig5d9k4izMQ7dNjy7LF7W76ipQ1XG3KRdTVAWBbLWA33Wd6YigwxhHr5S38pPhQqk8oouuM4iYdZUVHaQF"
+ "cluster": "mainnet-beta"
 }

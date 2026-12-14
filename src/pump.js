@@ -1,4 +1,4 @@
-// pump.fun on devnet: launch (Irys metadata + create_v2 + first buy), discovery, quotes and trades.
+// pump.fun on Solana mainnet: launch (Irys metadata + create_v2 + first buy), discovery, quotes and trades.
 import { PublicKey, Transaction, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { TOKEN_2022_PROGRAM_ID, getTokenMetadata } from '@solana/spl-token';
 import BN from 'bn.js';
@@ -9,8 +9,10 @@ import {
 import { WebUploader } from '@irys/web-upload';
 import { WebSolana } from '@irys/web-upload-solana';
 
-export const APP_TAG = 'clipcoin-devnet';
-const IRYS = 'https://devnet.irys.xyz';
+export const APP_TAG = 'clipcoin';
+const IRYS = 'https://uploader.irys.xyz';     // Irys mainnet: uploads and the search (GraphQL) API
+const GATEWAY = 'https://gateway.irys.xyz';   // where uploaded images and coin details are read from (permanent)
+const SLIPPAGE = 10;                          // percent; busy mainnet coins move fast
 const TOKEN_DEC = 6;
 
 let online, globalState, feeConfig;
@@ -20,7 +22,7 @@ async function params() {
   return { global: globalState, feeConfig };
 }
 
-/* ---------- Irys (metadata + image storage, paid by the launcher's wallet in devnet SOL) ---------- */
+/* ---------- Irys (metadata + image storage, paid by the launcher's wallet in SOL) ---------- */
 async function irysFor(wallet, walletPk, rpc) {
   const adapter = {
     publicKey: walletPk,
@@ -34,7 +36,7 @@ async function irysFor(wallet, walletPk, rpc) {
       return connection.sendRawTransaction(signed.serialize(), opts);
     },
   };
-  return WebUploader(WebSolana).withProvider(adapter).withRpc(rpc).devnet();
+  return WebUploader(WebSolana).withProvider(adapter).withRpc(rpc);
 }
 
 /* ---------- discovery: every Clipcoin launch is tagged on Irys, then checked on-chain ---------- */
@@ -51,7 +53,7 @@ export async function loadPumpCoins(conn) {
   await Promise.all(cands.filter(c => !verified.has(c.mint)).map(async c => {
     try {
       const md = await getTokenMetadata(conn, new PublicKey(c.mint), 'confirmed', TOKEN_2022_PROGRAM_ID);
-      verified.set(c.mint, { ok: md?.uri === `${IRYS}/${c.metaId}`, name: md?.name, symbol: md?.symbol, uri: md?.uri });
+      verified.set(c.mint, { ok: md?.uri === `${GATEWAY}/${c.metaId}`, name: md?.name, symbol: md?.symbol, uri: md?.uri });
     } catch { /* coin not created (yet); check again next time */ }
   }));
   const good = cands.filter(c => verified.get(c.mint)?.ok);
@@ -77,14 +79,14 @@ export async function launchPump({ conn, rpc, wallet, walletPk, video, form, ima
   onStep('Preparing upload…');
   const irys = await irysFor(wallet, walletPk, rpc);
   const imgBytes = Buffer.from(await image.arrayBuffer());
-  const draft = JSON.stringify({ name: form.name, symbol: form.symbol, description: form.description, image: `${IRYS}/${'x'.repeat(44)}`,
+  const draft = JSON.stringify({ name: form.name, symbol: form.symbol, description: form.description, image: `${GATEWAY}/${'x'.repeat(44)}`,
     showName: true, createdOn: 'Clipcoin', twitter: form.twitter || undefined, telegram: form.telegram || undefined, website: form.website || video.url, video: video.url });
   const need = (await irys.getPrice(imgBytes.length)).plus(await irys.getPrice(Buffer.byteLength(draft) + 64));
   const have = await irys.getBalance();
-  if (have.lt(need)) { onStep('Approve storage payment (about 0.0001 devnet SOL)…'); await irys.fund(need.minus(have).multipliedBy(1.5).integerValue()); }
+  if (have.lt(need)) { onStep('Approve a tiny storage payment for the image and details…'); await irys.fund(need.minus(have).multipliedBy(1.5).integerValue()); }
   onStep('Sign to upload the image…');
   const img = await irys.upload(imgBytes, { tags: [{ name: 'Content-Type', value: image.type || 'image/png' }, { name: 'App-Name', value: `${APP_TAG}-image` }] });
-  const meta = JSON.stringify({ ...JSON.parse(draft), image: `${IRYS}/${img.id}` });
+  const meta = JSON.stringify({ ...JSON.parse(draft), image: `${GATEWAY}/${img.id}` });
   onStep('Sign to upload the coin details…');
   const up = await irys.upload(meta, { tags: [{ name: 'Content-Type', value: 'application/json' }, { name: 'App-Name', value: APP_TAG },
     { name: 'Video-Id', value: video.id }, { name: 'Mint', value: mint.publicKey.toBase58() }] });
@@ -92,7 +94,7 @@ export async function launchPump({ conn, rpc, wallet, walletPk, video, form, ima
   const { global, feeConfig } = await params();
   const sol = new BN(Math.round(form.buy * LAMPORTS_PER_SOL));
   const ixs = await PUMP_SDK.createV2AndBuyInstructions({ global, mint: mint.publicKey, name: form.name, symbol: form.symbol,
-    uri: `${IRYS}/${up.id}`, creator: walletPk, user: walletPk, solAmount: sol, mayhemMode: false,
+    uri: `${GATEWAY}/${up.id}`, creator: walletPk, user: walletPk, solAmount: sol, mayhemMode: false,
     amount: getBuyTokenAmountFromSolAmount({ global, feeConfig, mintSupply: null, bondingCurve: null, amount: sol }) });
   const sig = await sendTx(new Transaction().add(...ixs), [mint]);
   return { sig, mint: mint.publicKey };
@@ -117,8 +119,8 @@ export async function pumpTradeTx(mint, user, side, amount) {
   const q = await pumpQuote(mint, user, side, amount), s = q.state;
   const ixs = side === 'b'
     ? await PUMP_SDK.buyExactQuoteInV3Instructions({ bondingCurve: s.bondingCurve, associatedUserAccountInfo: s.associatedUserAccountInfo, mint, user,
-        quoteAmount: q.inAmount, amount: q.outAmount, slippage: 2, tokenProgram: TOKEN_2022_PROGRAM_ID, quoteTokenProgram: s.quoteTokenProgram })
-    : await PUMP_SDK.sellV3Instructions({ bondingCurve: s.bondingCurve, mint, user, amount: q.inAmount, quoteAmount: q.outAmount, slippage: 2,
+        quoteAmount: q.inAmount, amount: q.outAmount, slippage: SLIPPAGE, tokenProgram: TOKEN_2022_PROGRAM_ID, quoteTokenProgram: s.quoteTokenProgram })
+    : await PUMP_SDK.sellV3Instructions({ bondingCurve: s.bondingCurve, mint, user, amount: q.inAmount, quoteAmount: q.outAmount, slippage: SLIPPAGE,
         tokenProgram: TOKEN_2022_PROGRAM_ID, quoteTokenProgram: s.quoteTokenProgram });
   return new Transaction().add(...ixs);
 }
