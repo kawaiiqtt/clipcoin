@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Clipcoin</title>
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="icon" href="img/logo-64.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<meta name="theme-color" content="#07070b">
+<meta property="og:image" content="img/icon-512.png">
 <meta name="description" content="A TikTok feed where every clip trades like a Solana memecoin. Runs on Solana devnet with test SOL.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -18,7 +23,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(-
 #app{overflow:clip;position:relative;width:100%;max-width:460px;height:100%;display:flex;flex-direction:column;background:#000}
 header{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:8px;padding:12px 12px 24px 16px;background:linear-gradient(#000d,#0000);pointer-events:none}
 header>*{pointer-events:auto}
-header h1{font:700 20px/1.05 'Space Grotesk',sans-serif;margin:0;flex:1}
+header h1{font:700 20px/1.05 'Space Grotesk',sans-serif;margin:0;flex:1;display:flex;align-items:center;gap:8px;min-width:0}header .logo{flex:none;display:block}header .brand{display:block;min-width:0}header .brand small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header small{display:block;font:400 13px Inter;color:var(--dim);margin-top:2px}
 .hb{background:#ffffff1f;border-radius:999px;padding:8px 12px;font-weight:600;font-size:14px;min-height:40px;white-space:nowrap}
 #topics{position:absolute;top:66px;left:0;right:0;z-index:5;display:flex;gap:6px;overflow-x:auto;padding:0 12px 6px;scrollbar-width:none}
@@ -101,7 +106,7 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
 <body>
 <div id="app">
   <header>
-    <h1>Clipcoin<small><span id="net">Devnet</span> · <span id="upd">trending</span></small></h1>
+    <h1><img class="logo" src="img/logo.svg" alt="" width="34" height="34"><span class="brand">Clipcoin<small><span id="net">Devnet</span> · <span id="upd">trending</span></small></span></h1>
     <button class="hb" id="addbtn">Add clip</button>
     <button class="hb" id="wal">Connect wallet</button>
   </header>
@@ -161,6 +166,6 @@ details{margin:0 0 10px}summary{cursor:pointer;color:var(--acc);font-size:14px;m
   </section>
   <div id="toast" hidden></div>
 </div>
-<script src="app.js?v=8ed5e9d220"></script>
+<script src="app.js?v=0583589aad"></script>
 </body>
 </html>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Clipcoin">
+  <defs>
+    <linearGradient id="c" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7ffbf7"/><stop offset=".45" stop-color="#25f4ee"/><stop offset="1" stop-color="#10b9c4"/>
+    </linearGradient>
+    <radialGradient id="g" cx=".38" cy=".32" r=".75">
+      <stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffd23f"/><stop offset=".75" stop-color="#f0a500"/><stop offset="1" stop-color="#b87300"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#9a5f00"/>
+    </linearGradient>
+    <linearGradient id="emb" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a86a00"/><stop offset="1" stop-color="#7a4a00"/>
+    </linearGradient>
+  </defs>
+  <!-- the C -->
+  <path d="M388.2 145.2 A172 172 0 1 0 388.2 366.8" fill="none" stroke="url(#c)" stroke-width="92" stroke-linecap="round"/>
+  <!-- the gold coin -->
+  <circle cx="256" cy="256" r="86" fill="url(#g)" stroke="url(#rim)" stroke-width="9"/>
+  <circle cx="256" cy="256" r="64" fill="none" stroke="#c98700" stroke-opacity=".55" stroke-width="5"/>
+  <path d="M287.5 228.5 A40 40 0 1 0 287.5 283.5" fill="none" stroke="url(#emb)" stroke-width="17" stroke-linecap="round"/>
+  <path d="M286 226 A40 40 0 1 0 286 281" fill="none" stroke="#fff6c8" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/>
+  <ellipse cx="226" cy="214" rx="30" ry="15" fill="#fff" opacity=".45" transform="rotate(-35 226 214)"/>
+</svg>
