@@ -44,6 +44,14 @@ function shuffle(list) {
   for (let i = a.length - 1; i > 0; i--) { crypto.getRandomValues(r); const j = r[0] % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
+// Clips this device has already watched (3 s on screen) go to the back of the feed, so fresh ones come first.
+const SEEN_KEY = 'clipcoin-seen';
+const seen = new Set((() => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); } catch { return []; } })());
+function markSeen(id) {
+  if (seen.has(id)) return; seen.add(id);
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify([...seen].slice(-3000))); } catch {}
+}
+const unseenFirst = list => [...list.filter(v => !seen.has(v.id)), ...list.filter(v => seen.has(v.id))];
 let trendingStamp = '';
 async function fetchTrending() {
   // the time query skips GitHub's 10-minute cache, so a new list shows up as soon as it's published
@@ -52,7 +60,7 @@ async function fetchTrending() {
   return d;
 }
 async function loadTrending() {
-  try { const d = await fetchTrending(); trendingStamp = d.updated || ''; return shuffle(d.videos || []); } catch { return []; }
+  try { const d = await fetchTrending(); trendingStamp = d.updated || ''; return unseenFirst(shuffle(d.videos || [])); } catch { return []; }
 }
 // Every 3 minutes: if a newer list is out, add its new clips (shuffled) below what's on screen, without moving the viewer.
 async function refreshTrending() {
@@ -287,6 +295,7 @@ function observe() {
         watchdog(f);
       }
       active = f; startPlayback(f);
+      setTimeout(() => { if (active === f) markSeen(id); }, 3000);
     } else {
       const f = pl.querySelector('iframe');
       if (f) { if (f === active) active = null; f.remove(); pl.classList.remove('paused', 'loading', 'slow'); }
