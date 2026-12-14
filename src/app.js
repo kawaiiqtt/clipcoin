@@ -129,7 +129,7 @@ function renderFeed() {
     return;
   }
   feed.innerHTML = shown.map(([v, i]) => `<article class="clip" data-i="${i}">
-    <div class="player" data-id="${esc(v.id)}">${v.cover ? `<img src="${esc(v.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>
+    <div class="player" data-id="${esc(v.id)}">${v.cover ? `<img src="${esc(v.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<button class="shield" data-a="tap" aria-label="Play or pause"></button></div>
     <div class="meta">
       <div class="who"><b>@${esc(v.author || 'tiktok')}</b>${v.caption ? `<p>${esc(v.caption.slice(0, 160))}</p>` : ''}</div>
       <div class="stats-row">
@@ -241,7 +241,7 @@ function observe() {
       let f = pl.querySelector('iframe');
       if (!f) {
         pl.insertAdjacentHTML('beforeend',
-          `<iframe src="https://www.tiktok.com/player/v1/${encodeURIComponent(id)}?autoplay=1&loop=1&music_info=0&description=0&rel=0&native_context_menu=0&closed_caption=0&controls=1&progress_bar=1&play_button=1&volume_control=1" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen title="TikTok video"></iframe>`);
+          `<iframe src="https://www.tiktok.com/player/v1/${encodeURIComponent(id)}?autoplay=1&loop=1&music_info=0&description=0&rel=0&native_context_menu=0&closed_caption=0&controls=1&progress_bar=1&play_button=0&volume_control=0&fullscreen_button=0&timestamp=0" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen title="TikTok video"></iframe>`);
         f = pl.querySelector('iframe');
         f.addEventListener('load', () => startPlayback(f));
         watchdog(f);
@@ -249,7 +249,7 @@ function observe() {
       active = f; startPlayback(f);
     } else {
       const f = pl.querySelector('iframe');
-      if (f) { if (f === active) active = null; f.remove(); }
+      if (f) { if (f === active) active = null; f.remove(); pl.classList.remove('paused'); }
     }
   }), { threshold: [0, 0.6] });
   document.querySelectorAll('.clip').forEach(c => io.observe(c));
@@ -452,6 +452,14 @@ $('feed').addEventListener('click', async e => {
       : '<p class="muted">Top comments appear here after the next trending refresh.</p>')
       + `<p><a href="${esc(v.url || `https://www.tiktok.com/video/${v.id}`)}" target="_blank" rel="noopener">Read all comments on TikTok</a></p>`;
     open(cmts);
+  }
+  // Taps on the video land on our shield, never on TikTok's player (whose buttons and links open TikTok).
+  if (b.dataset.a === 'tap') {
+    const pl = b.closest('.player'), f = pl.querySelector('iframe'); if (!f) return;
+    if (!soundOn) { soundOn = true; paintSound(); tell(f, 'unMute'); tell(f, 'play'); pl.classList.remove('paused'); return; }
+    const pause = !pl.classList.contains('paused');
+    tell(f, pause ? 'pause' : 'play'); pl.classList.toggle('paused', pause);
+    return;
   }
   if (b.dataset.a === 'skip') {
     const clip = b.closest('.clip'), f = clip.querySelector('iframe');
