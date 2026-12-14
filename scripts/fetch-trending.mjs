@@ -18,9 +18,9 @@ export const TOPICS = {
              words: ['meme', 'brainrot', 'skibidi', 'sigma', 'rizz', 'aura', 'npc'] },
   crypto:  { label: 'Crypto',      weight: 16, queries: ['crypto news today', 'bitcoin price', 'solana memecoin'], tags: ['crypto', 'bitcoin', 'memecoin', 'cryptonews', 'solana'],
              words: ['crypto', 'bitcoin', 'btc', 'solana', 'memecoin', 'ethereum', 'eth', 'web3', 'pump.fun', 'pumpfun', 'altcoin'] },
-  funny:   { label: 'Funny',       weight: 6, queries: ['funny video', 'try not to laugh'],  tags: ['funny', 'comedy'],
+  funny:   { label: 'Funny',       weight: 8, queries: ['funny video', 'try not to laugh'],  tags: ['funny', 'comedy'],
              words: ['funny', 'comedy', 'lol', 'lmao', '😂', '🤣', 'prank', 'fail'] },
-  animals: { label: 'Animals',     weight: 6, queries: ['cute puppy', 'funny cat', 'cute pets', 'dog being silly'],  tags: ['dogsoftiktok', 'catsoftiktok', 'cutepets', 'puppy'],
+  animals: { label: 'Animals',     weight: 15, queries: ['cute puppy', 'funny cat', 'cute pets', 'dog being silly'],  tags: ['dogsoftiktok', 'catsoftiktok', 'cutepets', 'puppy'],
              words: ['cat', 'dog', 'puppy', 'kitten', 'animal', 'pet', 'capybara', 'hamster'] },
 };
 // Only English clips. TikTok's own language/region fields are used when the scraper returns them;
