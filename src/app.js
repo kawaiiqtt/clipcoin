@@ -324,17 +324,24 @@ $('sound').onclick = () => {
 paintSound();
 
 /* ---------- wallet ---------- */
-function provider() { return window.phantom?.solana || window.solflare || window.backpack || window.solana || null; }
+// Phantom only. Without it: phones open Clipcoin inside the Phantom app (its browser can connect);
+// computers go to Phantom's download page.
+function provider() { const p = window.phantom?.solana; return p?.isPhantom ? p : null; }
+const isPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 async function connect() {
   const p = provider();
-  if (!p) { toast('No Solana wallet found. Install Phantom, or open this page in the Phantom app.'); window.open('https://phantom.app/', '_blank'); return false; }
+  if (!p) {
+    if (isPhone()) { location.href = `https://phantom.app/ul/browse/${encodeURIComponent(location.href)}?ref=${encodeURIComponent(location.origin)}`; }
+    else { toast('Install the Phantom extension, then reload this page', 'https://phantom.com/download'); window.open('https://phantom.com/download', '_blank', 'noopener'); }
+    return false;
+  }
   try {
     const r = await p.connect(); wallet = p; walletPk = new PublicKey((r?.publicKey || p.publicKey).toString());
     await refreshWallet(); return true;
   } catch { toast('Wallet connection cancelled'); return false; }
 }
 async function refreshWallet() {
-  if (!walletPk) { $('wal').textContent = 'Connect wallet'; return; }
+  if (!walletPk) { $('wal').textContent = 'Connect Phantom'; return; }
   walletSol = (await conn.getBalance(walletPk)) / LAMPORTS_PER_SOL;
   $('wal').textContent = `${walletPk.toBase58().slice(0, 4)}… · ${walletSol.toFixed(2)} SOL`;
 }
@@ -374,7 +381,7 @@ async function paintTrade() {
   $('pre').innerHTML = (side === 'b' ? (p.kind === 'pump' ? ['0.01', '0.05', '0.1', '0.25'] : ['0.05', '0.1', '0.5', '1']) : ['25%', '50%', '100%'])
     .map(x => `<button data-p="${x}">${side === 'b' ? x + ' SOL' : x}</button>`).join('');
   $('go').className = 'go ' + side;
-  $('go').textContent = !walletPk ? 'Connect wallet' : p.complete ? 'Graduated to PumpSwap' : side === 'b' ? 'Buy' : 'Sell';
+  $('go').textContent = !walletPk ? 'Connect Phantom' : p.complete ? 'Graduated to PumpSwap' : side === 'b' ? 'Buy' : 'Sell';
   if (p.complete) $('go').disabled = true;
   $('pl').innerHTML = p.kind === 'pump'
     ? `pump.fun coin <a href="https://pump.fun/coin/${p.mint.toBase58()}" target="_blank" rel="noopener">${p.mint.toBase58().slice(0, 6)}…</a> · <a href="${esc(p.metaUri)}" target="_blank" rel="noopener">coin details</a>`
@@ -493,7 +500,7 @@ async function fillLaunch(v) {
   $('lweb').value = clipLink(v.id); $('ldesc').value = (v.caption || '').replace(/#\S+/g, '').trim().slice(0, 300);
   $('lx').value = ''; $('ltg').value = ''; $('lbuy').value = '0.01'; $('lfile').value = '';
   $('lvid').textContent = v.author ? `From @${v.author}'s TikTok` : 'From this TikTok';
-  $('lstep').textContent = ''; $('lgo').disabled = false; $('lgo').textContent = walletPk ? 'Launch coin' : 'Connect wallet';
+  $('lstep').textContent = ''; $('lgo').disabled = false; $('lgo').textContent = walletPk ? 'Launch coin' : 'Connect Phantom';
   await setLaunchImage(await thumbImage(v) || await defaultImage(name, v.author));
 }
 // Put a pasted clip at the top of the feed (or find it there) and return it.
